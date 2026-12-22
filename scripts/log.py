@@ -1,6 +1,20 @@
 import sqlite3
 
-def logTrip(user, mode, date, vehicleNumber, vehicleType, start, end, line, operator, note, tags):
+def ensureTimeColumns(conn):
+    '''
+    Add the start and end time columns to databases made before they existed.
+    '''
+    columns = {row[1] for row in conn.execute('PRAGMA table_info(logs)')}
+    for column in ('start_time', 'end_time'):
+        if columns and column not in columns:
+            try:
+                conn.execute(f'ALTER TABLE logs ADD COLUMN {column} TEXT')
+            except sqlite3.OperationalError as e:
+                if 'duplicate column' not in str(e):  # another worker added it first
+                    raise
+    conn.commit()
+
+def logTrip(user, mode, date, vehicleNumber, vehicleType, start, end, line, operator, note, tags, start_time=None, end_time=None):
     try:
         conn = sqlite3.connect('databases/logs.db')
         cursor = conn.cursor()
@@ -11,21 +25,24 @@ def logTrip(user, mode, date, vehicleNumber, vehicleType, start, end, line, oper
                 userid TEXT,
                 mode TEXT,
                 date TEXT,
-                operatorTEXT,
+                operator TEXT,
                 number TEXT,
                 type TEXT,
                 route TEXT,
                 start TEXT,
                 end TEXT,
                 notes TEXT,
-                tags TEXT
+                tags TEXT,
+                start_time TEXT,
+                end_time TEXT
             )
         ''')
+        ensureTimeColumns(conn)
         
         cursor.execute('''
-            INSERT INTO logs (userid, mode, date, operator, number, type, route, start, end, notes, tags)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (user, mode, date, operator, vehicleNumber, vehicleType, line, start, end, note, tags))
+            INSERT INTO logs (userid, mode, date, operator, number, type, route, start, end, notes, tags, start_time, end_time)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (user, mode, date, operator, vehicleNumber, vehicleType, line, start, end, note, tags, start_time, end_time))
         conn.commit()
         return cursor.lastrowid
     except Exception as e:

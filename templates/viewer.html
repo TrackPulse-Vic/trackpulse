@@ -34,6 +34,7 @@
                 <div class="log-entry" style="--accent-color: {{ lineColors.get(log[2], {}).get(log[7], '#929598') }};">
                     <p>{{ log[3] }}</p>
                     <p>{{ log[8] }} to {{ log[9] }}</p>
+                    {% if log[12] or log[13] %}<p>{{ log[12] or '?' }} to {{ log[13] or '?' }}</p>{% endif %}
                     <p>Line: {{ log[7] }}</p>
                     <p>Vehicle: {{ log[6] }} {{ log[5] }}</p>
                     <div class="train-image-container">

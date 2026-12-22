@@ -17,6 +17,7 @@
                 <!-- <img class="train-image" data-vehicle="{{ thing[5] }}" src="" alt="loading photo..."> -->
                 <div class="log-display">
                     <p class="display-route">{{ thing[8] }} to {{ thing[9] }} | {{ thing[3] }}</p>
+                    {% if thing[12] or thing[13] %}<p class="display-times">Time: {{ thing[12] or '?' }} to {{ thing[13] or '?' }}</p>{% endif %}
                     <p class="display-line">Line: {{ thing[7] }}</p>
                     <p class="display-vehicle">Vehicle: {{ thing[6] }}</p>
                     <p class="display-number">Number: {{ thing[5] }}</p>
@@ -27,6 +28,8 @@
                     <label>Origin: <input name="origin" class="edit-origin" value="{{ thing[8] }}"></label>
                     <label>Destination: <input name="destination" class="edit-destination" value="{{ thing[9] }}"></label>
                     <label>Date/Time: <input name="datetime" class="edit-datetime" value="{{ thing[3] }}"></label>
+                    <label>Start time: <input type="time" name="start_time" class="edit-start-time" value="{{ thing[12] or '' }}"></label>
+                    <label>End time: <input type="time" name="end_time" class="edit-end-time" value="{{ thing[13] or '' }}"></label>
                     <label>Line: <input name="line" class="edit-line" value="{{ thing[7] }}"></label>
                     <label>Vehicle: <input name="vehicle" class="edit-vehicle" value="{{ thing[6] }}"></label>
                     <label>Number: <input name="number" class="edit-number" value="{{ thing[5] }}"></label>
@@ -73,6 +76,8 @@
                         origin: container.querySelector('.edit-origin').value,
                         destination: container.querySelector('.edit-destination').value,
                         datetime: container.querySelector('.edit-datetime').value,
+                        start_time: container.querySelector('.edit-start-time').value,
+                        end_time: container.querySelector('.edit-end-time').value,
                         line: container.querySelector('.edit-line').value,
                         vehicle: container.querySelector('.edit-vehicle').value,
                         number: container.querySelector('.edit-number').value,

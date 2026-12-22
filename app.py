@@ -16,9 +16,11 @@ import requests
 
 from scripts.apiKeyManager import checkKey
 from scripts.converter import convertLogs
+from scripts.liveTrip import LiveTripError, findLiveTrip
 from scripts.log import getOperator, logTrip
 from scripts.map.main import getVehiclePositions
 from scripts.reader import countLogs, deleteLog, getLogs, updateLog
+from scripts.timetable import updateTimetable
 from scripts.trainset import setNumber, setNumberTram, trainInfo
 from scripts.userDBmanager import addUser
 from scripts.vrpApi import getTrainImage
@@ -118,6 +120,16 @@ def display_mode_name(mode):
     if not mode:
         return 'Unknown'
     return MODE_DISPLAY_NAMES.get(mode, mode.replace('_', ' ').title())
+
+
+def clean_time(value):
+    '''
+    Returns the time as HH:MM, or an empty string if it is blank. Raises ValueError if it isn't a time.
+    '''
+    value = (value or '').strip()
+    if not value:
+        return ''
+    return datetime.datetime.strptime(value[:5], '%H:%M').strftime('%H:%M')
 
 
 def normalize_stop_name(stop_name):
@@ -442,6 +454,9 @@ def logPage():
 
     }
     
+    if mode == 'victrain':
+        updateTimetable()  # so it's ready for the live times lookup
+
     stations = get_stop_names_for_mode(mode)
 
     displayName = display_mode_name(mode)
@@ -453,6 +468,19 @@ def logPage():
 def apiStops():
     mode = request.args.get('mode', None)
     return jsonify(get_stop_names_for_mode(mode))
+
+# live times lookup for the log form
+@app.route('/api/liveTrip')
+def apiLiveTrip():
+    if not session.get("user"):
+        return jsonify({"error": "Log in to look up live times."}), 401
+    try:
+        return jsonify(findLiveTrip(request.args.get('number'), request.args.get('start'), request.args.get('end')))
+    except LiveTripError as e:
+        return jsonify({"error": str(e)}), e.status
+    except Exception as e:
+        print(f"Error in /api/liveTrip: {e}")
+        return jsonify({"error": "Something went wrong finding the live times."}), 500
 
 # view log page
 @app.route('/view')
@@ -538,6 +566,12 @@ def handle_log_submission(form_data):
     else:
         date = logInfo.get('date')
 
+    try:
+        start_time = clean_time(logInfo.get('start_time'))
+        end_time = clean_time(logInfo.get('end_time'))
+    except ValueError:
+        return None, False, 'Times need to be in HH:MM format.'
+
     # get type and number of the vehicle
     if logInfo.get('type') != "":
         # manual
@@ -552,6 +586,8 @@ def handle_log_submission(form_data):
 
     logInfo = dict(logInfo)
     logInfo['date'] = date
+    logInfo['start_time'] = start_time
+    logInfo['end_time'] = end_time
     logInfo['number'] = number.strip()
     logInfo['type'] = vehicle_type.strip()
     logInfo['user'] = session.get("user")['userinfo']['sub']
@@ -570,6 +606,8 @@ def handle_log_submission(form_data):
         operator=logInfo.get('operator'),
         note=logInfo.get('notes'),
         tags=logInfo.get('tags'),
+        start_time=logInfo.get('start_time'),
+        end_time=logInfo.get('end_time'),
     )
 
     if not success:
@@ -579,7 +617,8 @@ def handle_log_submission(form_data):
         f"Trip logged! {logInfo.get('date')} | "
         f"{logInfo.get('line')} | "
         f"{logInfo.get('type')} {logInfo.get('number')} | "
-        f"{logInfo.get('start')} to {logInfo.get('end')}"
+        f"{logInfo.get('start')}{f' ({start_time})' if start_time else ''} to "
+        f"{logInfo.get('end')}{f' ({end_time})' if end_time else ''}"
     )
     return logInfo, True, trip_message
 
@@ -640,6 +679,13 @@ def editLogAPI():
         if not logs:
             return 'Log not found or not allowed to be edited!', 404
 
+        try:
+            # None leaves the saved time alone
+            start_time = clean_time(data['start_time']) if 'start_time' in data else None
+            end_time = clean_time(data['end_time']) if 'end_time' in data else None
+        except ValueError:
+            return 'Times need to be in HH:MM format.', 400
+
         updated = updateLog(
             logID=log_id,
             origin=data.get('origin', '').strip(),
@@ -649,6 +695,8 @@ def editLogAPI():
             vehicle=data.get('vehicle', '').strip(),
             number=data.get('number', '').strip(),
             note=data.get('note', '').strip(),
+            start_time=start_time,
+            end_time=end_time,
         )
         if not updated:
             return 'Error editing log', 500
@@ -740,6 +788,8 @@ def apiUserLogs(key):
             'end': log[9],
             'notes': log[10],
             'tags': log[11],
+            'start_time': log[12],
+            'end_time': log[13],
         }
         log_list.append(log_data)
     return jsonify(log_list)
@@ -765,9 +815,9 @@ def apiUserLogsCSV(key):
         user_id = userid
         
     logs = getLogs(user=user_id, mode=mode)
-    csv_data = "id,number,type,date,line,start,end,note,operator,mode,tag\n"
+    csv_data = "id,number,type,date,line,start,end,note,operator,mode,tag,start_time,end_time\n"
     for log in logs:
-        csv_data += f'{log[0]},{log[5]},{log[6]},{log[3]},{log[7]},{log[8]},{log[9]},"{log[10]}",{log[4]},{log[2]},{log[11]}\n'
+        csv_data += f'{log[0]},{log[5]},{log[6]},{log[3]},{log[7]},{log[8]},{log[9]},"{log[10]}",{log[4]},{log[2]},{log[11]},{log[12] or ""},{log[13] or ""}\n'
     return csv_data, 200, {'Content-Type': 'text/csv; charset=utf-8'}
 
 # get single log by id user facing api
@@ -798,6 +848,8 @@ def apiUserSingleLog(key, id):
         'end': log[9],
         'notes': log[10],
         'tags': log[11],
+        'start_time': log[12],
+        'end_time': log[13],
     }
     return jsonify(log_data)
 
@@ -815,9 +867,9 @@ def apiUserLogsCSVAuth():
     
     logs = getLogs(user=userid, mode=mode)
     csv_data = "id,mode,date,operator,number,type,line,start,end,notes,tags\n"
-    csv_data = "id,number,type,date,line,start,end,note,operator,mode,tag\n"
+    csv_data = "id,number,type,date,line,start,end,note,operator,mode,tag,start_time,end_time\n"
     for log in logs:
-        csv_data += f'{log[0]},{log[5]},{log[6]},{log[3]},{log[7]},{log[8]},{log[9]},"{log[10]}",{log[4]},{log[2]},{log[11]}\n'
+        csv_data += f'{log[0]},{log[5]},{log[6]},{log[3]},{log[7]},{log[8]},{log[9]},"{log[10]}",{log[4]},{log[2]},{log[11]},{log[12] or ""},{log[13] or ""}\n'
     filename = f"logs-{mode if mode else 'all'}.csv"
     headers = {
         'Content-Type': 'text/csv; charset=utf-8',
@@ -874,6 +926,11 @@ def apiAddLog(key):
         return jsonify({"error": "Invalid date format, should be YYYY-MM-DD"}), 400
     
     logInfo = dict(logInfo)
+    try:
+        logInfo['start_time'] = clean_time(logInfo.get('start_time'))
+        logInfo['end_time'] = clean_time(logInfo.get('end_time'))
+    except ValueError:
+        return jsonify({"error": "Invalid time format, should be HH:MM"}), 400
     logInfo['user'] = userid
     logInfo['date'] = date
     logInfo['number'] = number
@@ -897,6 +954,8 @@ def apiAddLog(key):
         operator=logInfo.get('operator'),
         note=logInfo.get('note'),
         tags=logInfo.get('tags'),
+        start_time=logInfo.get('start_time'),
+        end_time=logInfo.get('end_time'),
     )
     
     if not success:
