@@ -886,7 +886,15 @@ def apiTravelMap():
     if not network:
         return jsonify({"error": "Downloading the map, give it a minute"}), 503
     logs = getLogs(user=session.get('user')['userinfo']['sub'], mode='victrain')
-    travelled = travelledNetwork(network, [(log[8], log[9], log[7], log[3]) for log in logs])
+    trips = [(log[8], log[9], log[7], log[3]) for log in logs]
+    tripsByYear = {}
+    for trip in trips:
+        year = str(trip[3] or '')[:4]
+        if len(year) == 4 and year.isdigit():
+            tripsByYear.setdefault(year, []).append(trip)
+    travelled = {'all': travelledNetwork(network, trips)}
+    for year, yearTrips in tripsByYear.items():
+        travelled[year] = travelledNetwork(network, yearTrips)
     return jsonify({'network': {'stations': network[0], 'edges': network[1]}, 'travelled': travelled})
 
 # TRAIN SEARCH AND MAP PAGE

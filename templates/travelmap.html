@@ -18,7 +18,10 @@
     <div class="map-views" role="group" aria-label="Map view">
         <button type="button" data-view="lines" aria-pressed="true">Line colours</button>
         <button type="button" data-view="heat" aria-pressed="false">Heat map</button>
-        <div id="heat-legend" hidden>Trips:</div>
+        <select id="map-year" aria-label="Year" hidden>
+            <option value="all">All years</option>
+        </select>
+        <div id="heat-legend" hidden></div>
     </div>
     <div id="travel-map"></div>
     <p>Dashed lines are where you haven't been. Click a line or station for more info.<br>City loop trips might show the wrong way around.</p>
@@ -38,6 +41,7 @@
         const lineColors = {{ lineColors|tojson }};
         const heatColors = ['#5436a0', '#7c37ae', '#aa3ba0', '#d24389', '#ed596b', '#fc7948', '#ff9c37', '#ffbc42', '#ffd873', '#fdf3a0']; // fewest to most trips
         const viewButtons = document.querySelectorAll('.map-views button');
+        const yearSelect = document.getElementById('map-year');
         const statusText = document.getElementById('map-status');
 
         const map = L.map('travel-map', { renderer: L.canvas({ tolerance: 8 }) }).setView([-37.8136, 144.9631], 10);
@@ -63,91 +67,111 @@
 
         const draw = ({ network, travelled }) => {
             const { stations, edges } = network;
-            const visited = new Set(travelled.stations);
-            let total = 0;
-            let done = 0;
+            const total = edges.reduce((sum, edge) => sum + edge.length, 0);
+            let view = localStorage.getItem('travelMapView') === 'heat' ? 'heat' : 'lines';
 
-            const sections = edges.map((edge, i) => {
-                const trips = travelled.edges[i];
-                const name = `${stations[edge.a][0]} - ${stations[edge.b][0]}`;
-                const count = trips ? plural(trips.trips, 'trip') : 'Not done yet';
-                total += edge.length;
-                done += trips ? edge.length : 0;
-                const layer = L.polyline(edge.path)
-                    .bindPopup(popup(name, count, edge.lines.join(', ')))
-                    .bindTooltip(popup(name, count), { sticky: true })
-                    .addTo(map);
-                return { name, layer, trips: trips ? trips.trips : 0, color: trips && (lineColors[trips.line] || lineColors[edge.lines[0]] || '#d0bcff') };
-            });
-
-            const dots = Object.entries(stations).map(([key, [name, lat, lon]]) => {
-                const been = visited.has(key);
-                return L.circleMarker([lat, lon], {
-                    radius: 3, weight: 1, color: been ? '#111' : '#555', fillColor: been ? '#fff' : '#8a8a8a', fillOpacity: 1
-                }).bindPopup(popup(name, been ? 'Been here' : 'Not done yet')).addTo(map);
-            });
-            const resizeDots = () => dots.forEach((dot) => dot.setRadius(map.getZoom() >= 13 ? 6 : map.getZoom() >= 11 ? 4 : 2));
+            const sections = edges.map((edge) => ({
+                edge,
+                name: `${stations[edge.a][0]} - ${stations[edge.b][0]}`,
+                layer: L.polyline(edge.path).bindPopup('').bindTooltip('', { sticky: true }).addTo(map)
+            }));
+            const dots = Object.entries(stations).map(([key, [name, lat, lon]]) => ({
+                key, name, layer: L.circleMarker([lat, lon], { radius: 3, weight: 1, fillOpacity: 1 }).bindPopup('').addTo(map)
+            }));
+            const resizeDots = () => dots.forEach(({ layer }) => layer.setRadius(map.getZoom() >= 13 ? 6 : map.getZoom() >= 11 ? 4 : 2));
             map.on('zoomend', resizeDots);
             resizeDots();
 
-            // a few sections get most of the trips, so each step covers a bigger range than the last
-            const busiest = Math.max(0, ...sections.map((section) => section.trips));
-            const steps = [...new Set(heatColors.map((_, i) => Math.round(busiest ** (i / heatColors.length))))].filter((from) => from >= 1 && from <= busiest);
-            const stepColors = heatColors.slice(heatColors.length - steps.length);
-            const stepOf = (trips) => steps.findLastIndex((from) => trips >= from);
-
-            const legend = document.getElementById('heat-legend');
-            steps.forEach((from, i) => {
-                const to = i + 1 < steps.length ? steps[i + 1] - 1 : busiest;
-                const item = document.createElement('span');
-                const swatch = document.createElement('i');
-                swatch.style.background = stepColors[i];
-                item.append(swatch, from === to ? `${from}` : `${from}-${to}`);
-                legend.append(item);
-            });
-
-            const showView = (view) => {
+            const show = () => {
+                const year = yearSelect.value;
+                const shown = travelled[year];
+                const inYear = year === 'all' ? '' : ` in ${year}`;
+                const notDone = year === 'all' ? 'Not done yet' : `Not done${inYear}`;
                 const heat = view === 'heat';
-                sections.forEach(({ layer, trips, color }) => {
-                    const step = stepOf(trips);
-                    layer.setStyle(!trips ? { color: '#b5b5b5', weight: 2, opacity: .9, dashArray: '4 6' }
-                        : heat ? { color: stepColors[step], weight: 4 + 4 * step / Math.max(1, steps.length - 1), opacity: 1 }
-                        : { color, weight: 5, opacity: 1 });
+                const tripsOn = (i) => shown.edges[i] ? shown.edges[i].trips : 0;
+
+                // a few sections get most of the trips, so each step covers a bigger range than the last
+                const busiest = Math.max(0, ...sections.map((_, i) => tripsOn(i)));
+                const steps = [...new Set(heatColors.map((_, i) => Math.round(busiest ** (i / heatColors.length))))].filter((from) => from >= 1 && from <= busiest);
+                const stepColors = heatColors.slice(heatColors.length - steps.length);
+
+                let done = 0;
+                const travelledSections = [];
+                sections.forEach(({ edge, name, layer }, i) => {
+                    const trips = tripsOn(i);
+                    const count = trips ? plural(trips, 'trip') + inYear : notDone;
+                    if (!trips) {
+                        layer.setStyle({ color: '#b5b5b5', weight: 2, opacity: .9, dashArray: '4 6' });
+                    } else if (heat) {
+                        const step = steps.findLastIndex((from) => trips >= from);
+                        layer.setStyle({ color: stepColors[step], weight: 4 + 4 * step / Math.max(1, steps.length - 1), opacity: 1, dashArray: null });
+                    } else {
+                        layer.setStyle({ color: lineColors[shown.edges[i].line] || lineColors[edge.lines[0]] || '#d0bcff', weight: 5, opacity: 1, dashArray: null });
+                    }
+                    layer.setPopupContent(popup(name, count, edge.lines.join(', ')));
+                    layer.setTooltipContent(popup(name, count));
+                    if (trips) {
+                        done += edge.length;
+                        travelledSections.push({ name, trips, layer });
+                    }
                 });
+
+                const visited = new Set(shown.stations);
+                dots.forEach(({ key, name, layer }) => {
+                    const been = visited.has(key);
+                    layer.setStyle({ color: been ? '#111' : '#555', fillColor: been ? '#fff' : '#8a8a8a' });
+                    layer.setPopupContent(popup(name, been ? `Been here${inYear}` : notDone));
+                });
+
                 // busiest track on top, then the stations
-                [...sections].sort((a, b) => a.trips - b.trips).forEach(({ layer }) => layer.bringToFront());
-                dots.forEach((dot) => dot.bringToFront());
+                travelledSections.sort((a, b) => b.trips - a.trips);
+                [...travelledSections].reverse().forEach(({ layer }) => layer.bringToFront());
+                dots.forEach(({ layer }) => layer.bringToFront());
+
+                const legend = document.getElementById('heat-legend');
+                legend.replaceChildren('Trips:', ...steps.map((from, i) => {
+                    const to = i + 1 < steps.length ? steps[i + 1] - 1 : busiest;
+                    const item = document.createElement('span');
+                    const swatch = document.createElement('i');
+                    swatch.style.background = stepColors[i];
+                    item.append(swatch, from === to ? `${from}` : `${from}-${to}`);
+                    return item;
+                }));
                 legend.hidden = !heat || !steps.length;
                 viewButtons.forEach((button) => button.setAttribute('aria-pressed', button.dataset.view === view));
-            };
-            viewButtons.forEach((button) => button.addEventListener('click', () => {
-                localStorage.setItem('travelMapView', button.dataset.view);
-                showView(button.dataset.view);
-            }));
-            showView(localStorage.getItem('travelMapView') === 'heat' ? 'heat' : 'lines');
 
-            const travelledSections = sections.filter((section) => section.trips).sort((a, b) => b.trips - a.trips);
-            travelledSections.forEach(({ name, trips }) => {
-                const row = document.querySelector('#busiest tbody').insertRow();
-                row.insertCell().textContent = name;
-                row.insertCell().textContent = trips;
-            });
-            document.getElementById('busiest').hidden = !travelledSections.length;
+                document.querySelector('#busiest tbody').replaceChildren(...travelledSections.map(({ name, trips }) => {
+                    const row = document.createElement('tr');
+                    row.insertCell().textContent = name;
+                    row.insertCell().textContent = trips;
+                    return row;
+                }));
+                document.getElementById('busiest').hidden = !travelledSections.length;
 
-            const percent = total ? Math.floor(done / total * 1000) / 10 : 0;
-            statusText.textContent = `${percent}% done, ${Math.round(done / 1000)} of ${Math.round(total / 1000)} km and ${visited.size} of ${dots.length} stations`;
+                const percent = total ? Math.floor(done / total * 1000) / 10 : 0;
+                statusText.textContent = `${percent}% done${inYear}, ${Math.round(done / 1000)} of ${Math.round(total / 1000)} km and ${visited.size} of ${dots.length} stations`;
 
-            if (travelled.unmatched.length) {
-                const details = document.getElementById('unmatched');
-                const count = travelled.unmatched.reduce((sum, item) => sum + item.count, 0);
-                details.querySelector('summary').textContent = `${plural(count, 'trip')} not on the map`;
-                travelled.unmatched.forEach((item) => {
+                const unmatched = document.getElementById('unmatched');
+                unmatched.querySelector('summary').textContent = `${plural(shown.unmatched.reduce((sum, item) => sum + item.count, 0), 'trip')} not on the map`;
+                unmatched.querySelector('ul').replaceChildren(...shown.unmatched.map((item) => {
                     const row = document.createElement('li');
                     row.textContent = item.count > 1 ? `${item.trip} (${item.count})` : item.trip;
-                    details.querySelector('ul').append(row);
-                });
-                details.hidden = false;
-            }
+                    return row;
+                }));
+                unmatched.hidden = !shown.unmatched.length;
+            };
+
+            const years = Object.keys(travelled).filter((year) => year !== 'all').sort().reverse();
+            years.forEach((year) => yearSelect.add(new Option(year, year)));
+            yearSelect.value = 'all'; // browsers can restore the old choice on reload
+            yearSelect.hidden = !years.length;
+            yearSelect.addEventListener('change', show);
+            viewButtons.forEach((button) => button.addEventListener('click', () => {
+                view = button.dataset.view;
+                localStorage.setItem('travelMapView', view);
+                show();
+            }));
+            show();
         };
 
         const load = async () => {

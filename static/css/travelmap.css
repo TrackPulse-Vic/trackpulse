@@ -30,7 +30,8 @@
     margin-bottom: 10px;
 }
 
-.map-views button {
+.map-views button,
+.map-views select {
     padding: 10px 16px;
     border: 1px solid var(--border-color);
     border-radius: 5px;
@@ -38,6 +39,15 @@
     color: #fff;
     font: inherit;
     cursor: pointer;
+}
+
+.map-views select {
+    width: auto;
+    margin: 0;
+}
+
+.map-views select[hidden] {
+    display: none;
 }
 
 .map-views button[aria-pressed="true"] {
