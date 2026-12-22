@@ -1,5 +1,7 @@
 import sqlite3
 
+from scripts.log import ensureTimeColumns
+
 
 _indexes_ready = False
 
@@ -15,6 +17,7 @@ def _ensure_indexes(conn):
         CREATE INDEX IF NOT EXISTS idx_logs_user_id ON logs(userid, id);
     ''')
     conn.commit()
+    ensureTimeColumns(conn)
     _indexes_ready = True
 
 
@@ -81,15 +84,17 @@ def deleteLog(logID):
     except sqlite3.Error:
         return False
 
-def updateLog(logID, origin, destination, date, line, vehicle, number, note):
+def updateLog(logID, origin, destination, date, line, vehicle, number, note, start_time=None, end_time=None):
     try:
         conn = sqlite3.connect('databases/logs.db')
+        _ensure_indexes(conn)
         cursor = conn.cursor()
         cursor.execute('''
             UPDATE logs
-            SET date=?, route=?, start=?, end=?, type=?, number=?, notes=?
+            SET date=?, route=?, start=?, end=?, type=?, number=?, notes=?,
+                start_time=COALESCE(?, start_time), end_time=COALESCE(?, end_time)
             WHERE id=?
-        ''', (date, line, origin, destination, vehicle, number, note, logID))
+        ''', (date, line, origin, destination, vehicle, number, note, start_time, end_time, logID))
         conn.commit()
         updated = cursor.rowcount > 0
         conn.close()

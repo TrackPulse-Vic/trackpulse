@@ -22,8 +22,7 @@
     {% endif %}
     <div class="box-div">
         <div class="log-entry">
-            <form action="/log/submit" method="post">
-                <input type="hidden" id="mode" name="mode" value="{{mode}}">
+                {% macro lineField() %}
                 <label for="Line">Line:</label>
                 {% if lineOptions|length > 0 %}
                     <select id="line" name="line" required>
@@ -42,7 +41,10 @@
                 {% else %}
                     <input type="text" id="line" name="line" required><br><br>
                 {% endif %}
-
+                {% endmacro %}
+            <form action="/log/submit" method="post">
+                <input type="hidden" id="mode" name="mode" value="{{mode}}">
+                {% if mode != 'victrain' %}{{ lineField() }}{% endif %}
                 <label for="Number">Carriage/Locmotive Number:</label>
                 <input type="text" id="number" name="number" required><br><br>
 
@@ -64,6 +66,20 @@
                         
                 <label for="end">End:</label>
                 <input type="text" id="end" name="end" list="stations" required><br><br>
+
+                {% if mode == 'victrain' %}
+                <div class="live-lookup">
+                    <button type="button" id="find-times">Find live times</button>
+                    <p id="live-status" role="status">Uses live PTV data, so look it up while the train is running.</p>
+                </div>
+                {{ lineField() }}
+                {% endif %}
+
+                <label for="start_time">Start time:</label>
+                <input type="time" id="start_time" name="start_time"><br><br>
+
+                <label for="end_time">End time:</label>
+                <input type="time" id="end_time" name="end_time"><br><br>
                 
                 <label for="notes">Notes:</label>
                 <textarea id="notes" name="notes" rows="1" cols="1"></textarea><br><br>
@@ -162,5 +178,59 @@
 
             loadStations();
         });
+
+        const findTimesButton = document.getElementById('find-times');
+        if (findTimesButton) {
+            const field = (id) => document.getElementById(id);
+            const status = field('live-status');
+            let foundLine = null;
+            const showStatus = (message, type = '') => {
+                status.textContent = message;
+                status.className = type;
+            };
+
+            findTimesButton.addEventListener('click', async () => {
+                const inputs = ['number', 'start', 'end'].map(field);
+                const empty = inputs.find((input) => !input.reportValidity());
+                if (empty) {
+                    return;
+                }
+
+                findTimesButton.disabled = true;
+                showStatus('Finding your train...');
+                try {
+                    const query = new URLSearchParams(inputs.map((input) => [input.id, input.value]));
+                    const response = await fetch(`{{ url_for('apiLiveTrip') }}?${query}`);
+                    const trip = await response.json();
+                    if (!response.ok) {
+                        showStatus(trip.error, 'error');
+                        return;
+                    }
+
+                    field('number').value = trip.number;
+                    field('start_time').value = trip.start.time;
+                    field('end_time').value = trip.end.time;
+                    field('date').value = trip.date;
+                    const line = field('line');
+                    // don't replace a line the user picked themselves
+                    if (trip.line && (!line.value || line.value === foundLine)) {
+                        line.value = foundLine = trip.line;
+                        line.dispatchEvent(new Event('change'));
+                    }
+
+                    const describe = (stop) => `${stop.time} (${stop.live ? 'live' : 'timetable'})`;
+                    let message = `Found ${trip.consist}: ${describe(trip.start)} to ${describe(trip.end)}.`;
+                    if (!trip.start.live || !trip.end.live) {
+                        message += ' PTV has no live time for one of the stops, so check the timetable time is right.';
+                    }
+                    showStatus(message, 'success');
+                } catch (error) {
+                    console.error('Live times lookup failed:', error);
+                    showStatus("Couldn't look up live times, please try again.", 'error');
+                } finally {
+                    findTimesButton.disabled = false;
+                }
+            });
+        }
     </script>
 </body>
