@@ -178,7 +178,7 @@
             const replayButton = document.getElementById('replay');
             const stopButton = document.getElementById('replay-stop');
             const daySlider = document.getElementById('replay-day');
-            const { paths, days: allDays } = travelled.all.replay;
+            const { paths, stops, days: allDays } = travelled.all.replay;
             let days = [];
             let position = 0;
             let frame = null;
@@ -193,14 +193,16 @@
                 const data = { edges: {}, stations: new Set() };
                 const firstDay = {};
                 for (let i = 0; i <= day; i++) {
-                    days[i][1].forEach((path) => paths[path].forEach((edge) => {
-                        if (!data.edges[edge]) {
-                            data.edges[edge] = { trips: 0, line: final[edge].line };
-                            data.stations.add(edges[edge].a).add(edges[edge].b);
-                            firstDay[edge] = i;
-                        }
-                        data.edges[edge].trips++;
-                    }));
+                    days[i][1].forEach((path) => {
+                        stops[path].forEach((station) => data.stations.add(station));
+                        paths[path].forEach((edge) => {
+                            if (!data.edges[edge]) {
+                                data.edges[edge] = { trips: 0, line: final[edge].line };
+                                firstDay[edge] = i;
+                            }
+                            data.edges[edge].trips++;
+                        });
+                    });
                 }
                 // new track is white for about half a second
                 const newDays = 500 / (replayLength() / days.length);

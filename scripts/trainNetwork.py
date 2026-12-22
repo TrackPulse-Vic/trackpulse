@@ -189,7 +189,8 @@ def travelledNetwork(network, trips, replay=False):
     """
     network is the (stations, edges) from buildNetwork, trips is [(start, end, line, date)].
     Returns the trip count and most used line of each travelled edge, by its position in edges.
-    replay adds the edges travelled each day: {'paths': [[edge]], 'days': [[date, [path]]]}.
+    stations are only the ones a trip started or ended at.
+    replay adds the edges and stations of each day: {'paths': [[edge]], 'stops': [[start, end]], 'days': [[date, [path]]]}.
     """
     stations, edges = network
     graph = _makeGraph(edges)
@@ -217,9 +218,9 @@ def travelledNetwork(network, trips, replay=False):
             unmatched[f'{start_name} to {end_name}'] += count
             continue
         paths[start, end, line, tunnel_open, start_name, end_name] = [positions[id(edge)] for edge in path]
+        visited |= {start, end}
         for edge in path:
             counts[positions[id(edge)]][line] += count
-            visited |= {edge['a'], edge['b']}
 
     travelled = {
         'edges': {i: {'trips': sum(lines.values()), 'line': lines.most_common(1)[0][0]} for i, lines in counts.items()},
@@ -232,5 +233,9 @@ def travelledNetwork(network, trips, replay=False):
         for key, trip in zip(keys, trips):
             if key in numbers and re.fullmatch(r'\d{4}-\d\d-\d\d', trip[3] or ''):
                 days[trip[3]].append(numbers[key])
-        travelled['replay'] = {'paths': list(paths.values()), 'days': sorted(days.items())}
+        travelled['replay'] = {
+            'paths': list(paths.values()),
+            'stops': [key[:2] for key in paths],
+            'days': sorted(days.items()),
+        }
     return travelled
