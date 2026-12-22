@@ -1,4 +1,6 @@
 import datetime
+import csv
+import io
 import os
 import re
 from collections import Counter
@@ -14,15 +16,15 @@ import tempfile
 
 import requests
 
-from scripts.apiKeyManager import checkKey
+from scripts.apiKeyManager import checkKey, generateKey
 from scripts.converter import convertLogs
 from scripts.liveTrip import LiveTripError, findLiveTrip
 from scripts.log import getOperator, logTrip
 from scripts.map.main import getVehiclePositions
 from scripts.reader import countLogs, deleteLog, getLogs, updateLog
 from scripts.timetable import updateTimetable
-from scripts.trainset import setNumber, setNumberTram, trainInfo
-from scripts.userDBmanager import addUser
+from scripts.trainset import findSets, findTramSets, trainInfo
+from scripts.userDBmanager import addUser, getUser, setPrivacy
 from scripts.vrpApi import getTrainImage
 
 
@@ -344,6 +346,68 @@ def dashboardPage():
     dashboard_data = build_dashboard_data(logs)
     return render_template('dashboard.html', session=session.get("user"), dashboard=dashboard_data)
 
+def profile_display_name(user):
+    name = (user.get('name') or '').strip()
+    # auth0 uses the email as the name for password accounts, never show that publicly
+    if not name or '@' in name:
+        return f"TrackPulse user #{user['id']}"
+    return name
+
+
+def current_profile_user():
+    '''Users row for the logged in user, creating it for sessions from before the users db existed.'''
+    userinfo = (session.get('user') or {}).get('userinfo') or {}
+    sub = userinfo.get('sub')
+    if not sub:
+        return None
+    user = getUser(sub=sub)
+    if user is None:
+        addUser(sub, userinfo.get('name'), userinfo.get('email'))
+        user = getUser(sub=sub)
+    return user
+
+
+@app.route('/profile')
+def ownProfilePage():
+    if not session.get("user"):
+        return redirect('/login')
+    user = current_profile_user()
+    return redirect(url_for('profilePage', user_id=user['id']))
+
+
+@app.route('/user/<int:user_id>')
+def profilePage(user_id):
+    user = getUser(user_id=user_id)
+    viewer = current_profile_user()
+    is_owner = viewer is not None and user is not None and viewer['id'] == user['id']
+
+    # private and missing profiles look the same so ids can't be probed
+    if user is None or (user['private'] and not is_owner):
+        return render_template('custommessage.html', message="This profile is private"), 404
+
+    logs = getLogs(user=user['sub'])
+    profile_data = build_dashboard_data(logs)
+    return render_template(
+        'profile.html',
+        profile=user,
+        display_name=profile_display_name(user),
+        dashboard=profile_data,
+        is_owner=is_owner,
+        message=request.args.get('message'),
+    )
+
+
+@app.route('/profile/privacy', methods=['POST'])
+def profilePrivacy():
+    if not session.get("user"):
+        return redirect('/login')
+    user = current_profile_user()
+    private = request.form.get('private') == 'true'
+    setPrivacy(user['sub'], private)
+    message = 'Your profile is now private.' if private else 'Your profile is now public.'
+    return redirect(url_for('profilePage', user_id=user['id'], message=message))
+
+
 @app.route('/stats')
 def statsPage():
     if not session.get("user"):
@@ -538,6 +602,11 @@ def addLogAPI():
         if not success:
             if message == 'user not authenticated':
                 return message, 401
+            if message == MULTIPLE_MATCHES:
+                return jsonify({
+                    'error': 'Multiple vehicles match this number, resubmit with candidate set to the chosen index.',
+                    'candidates': [{'index': i, 'number': n, 'type': t} for i, (n, t) in enumerate(logInfo['candidates'])],
+                }), 409
             print(f'error adding log: {logInfo}')
             return message, 400
 
@@ -545,6 +614,20 @@ def addLogAPI():
     except Exception as e:
         print(f"Error in /api/addLog: {e}")
         return "Internal Server Error, please try again later.", 500
+
+
+MULTIPLE_MATCHES = 'multiple vehicles match'
+AUTO_DETECT_MODES = ('victrain', 'victram')
+
+
+def find_vehicle_candidates(mode, number):
+    '''All (number, type) pairs matching the inputted number for auto-detected modes.'''
+    number = (number or '').strip()
+    if mode == 'victrain':
+        return findSets(number)
+    if mode == 'victram':
+        return findTramSets(number)
+    return []
 
 
 def handle_log_submission(form_data):
@@ -573,18 +656,34 @@ def handle_log_submission(form_data):
         return None, False, 'Times need to be in HH:MM format.'
 
     # get type and number of the vehicle
-    if logInfo.get('type') != "":
+    candidate = (logInfo.get('candidate') or '').strip()
+    if candidate:
+        # the user picked one of several matching vehicles
+        try:
+            index = int(candidate)
+            number, vehicle_type = find_vehicle_candidates(logInfo.get('mode'), logInfo.get('number'))[index]
+        except (ValueError, IndexError):
+            return None, False, 'Please choose one of the listed vehicles.'
+    elif (logInfo.get('type') or '') != "":
         # manual
         vehicle_type = logInfo.get('type')
-        number = logInfo.get('number')
+        number = logInfo.get('number') or ''
+    elif logInfo.get('mode') not in AUTO_DETECT_MODES:
+        # no lookup data for this mode, the type is just unknown
+        vehicle_type = ''
+        number = logInfo.get('number') or ''
     else:
         # auto detect
-        if logInfo.get('mode') == 'victrain':
-            number, vehicle_type = setNumber(logInfo.get('number'))
-        elif logInfo.get('mode') == 'victram':
-            number, vehicle_type = setNumberTram(logInfo.get('number'))
+        candidates = find_vehicle_candidates(logInfo.get('mode'), logInfo.get('number'))
+        if len(candidates) > 1:
+            return {'form': dict(logInfo), 'candidates': candidates}, False, MULTIPLE_MATCHES
+        if not candidates:
+            return None, False, (f"Couldn't find a vehicle matching \"{logInfo.get('number')}\". "
+                                 "Please enter the type manually.")
+        number, vehicle_type = candidates[0]
 
     logInfo = dict(logInfo)
+    logInfo.pop('candidate', None)
     logInfo['date'] = date
     logInfo['start_time'] = start_time
     logInfo['end_time'] = end_time
@@ -628,6 +727,9 @@ def submitLogPage():
     try:
         logInfo, success, message = handle_log_submission(request.form)
         if not success:
+            if message == MULTIPLE_MATCHES:
+                return render_template('choosevehicle.html', form=logInfo['form'], candidates=logInfo['candidates'],
+                                       displayName=display_mode_name(request.form.get('mode')))
             return redirect(url_for('logPage', mode=request.form.get('mode'), message=message))
 
         return redirect(url_for('logPage', mode=logInfo.get('mode'), message=message))
@@ -730,6 +832,42 @@ def convertAPI():
     
     return render_template('convert.html', success="Conversion successful!")
 
+@app.route('/api/trainlogs.csv')
+def trainLogsCSV():
+    user = session.get('user') or {}
+    userid = user.get('userinfo', {}).get('sub')
+    if not userid:
+        return jsonify({"error": "User not authenticated"}), 401
+
+    mode = request.args.get('mode')
+    train_modes = {available_mode for available_mode in MODES if available_mode.endswith('train')}
+    if mode and mode not in train_modes:
+        return jsonify({"error": "Invalid train mode"}), 400
+
+    logs = getLogs(user=userid, mode=mode)
+    if not mode:
+        logs = [log for log in logs if log[2] in train_modes]
+    logs.reverse()
+# help
+    output = io.StringIO(newline='')
+    writer = csv.writer(output)
+    for index, log in enumerate(logs, start=1):
+        writer.writerow([
+            f'#{index:x}',
+            log[5],
+            log[6],
+            log[3],
+            log[7],
+            log[8],
+            log[9],
+            log[10],
+        ])
+
+    return output.getvalue(), 200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="train-logs.csv"'
+    }
+
 # TRAIN SEARCH AND MAP PAGE
 @app.route('/map/<mode>')
 def mapPage(mode):
@@ -759,40 +897,79 @@ def apiPhoto(mode):
 # user facing API
 @app.route('/api')
 def apiInfoPage():
-    return render_template('apiinfo.html')
+    return render_template('apiinfo.html', generated_api_key=None)
+
+
+@app.route('/api/key/generate', methods=['POST'])
+def generateApiKey():
+    user = session.get('user') or {}
+    user_id = user.get('userinfo', {}).get('sub')
+    if not user_id:
+        return jsonify({"error": "You must be logged in to generate an API key"}), 401
+
+    try:
+        key = generateKey(user_id)
+    except (OSError, RuntimeError) as exc:
+        print(f"Error generating API key: {exc}")
+        return jsonify({"error": "Unable to generate an API key"}), 500
+
+    return render_template('apiinfo.html', generated_api_key=key)
+
+def api_log_data(log, include_user=False):
+    data = {
+        'id': log[0],
+        'mode': log[2],
+        'date': log[3],
+        'operator': log[4],
+        'number': log[5],
+        'type': log[6],
+        'line': log[7],
+        'start': log[8],
+        'end': log[9],
+        'notes': log[10],
+        'tags': log[11],
+        'start_time': log[12],
+        'end_time': log[13],
+    }
+    if include_user:
+        data['user'] = log[1]
+    return data
+
+
+def api_csv_response(logs, mode=None):
+    output = io.StringIO(newline='')
+    writer = csv.writer(output)
+    writer.writerow(['id', 'mode', 'date', 'operator', 'number', 'type',
+                    'line', 'start', 'end', 'notes', 'tags', 'start_time', 'end_time'])
+    for log in logs:
+        writer.writerow([log[0], log[2], log[3], log[4], log[5], log[6],
+                         log[7], log[8], log[9], log[10], log[11], log[12], log[13]])
+
+    filename = f"logs-{mode or 'all'}.csv"
+    return output.getvalue(), 200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': f'attachment; filename="{filename}"'
+    }
+
 
 @app.route('/api/<key>/logs')
 def apiUserLogs(key):
     mode = request.args.get('mode', None)
     if mode == 'All':
         mode = None
-    # simple api key auth
-    api_keys = {
-        'your_api_key_here': 'oauth2|discord|780303451980038165',
-    }
-    if key not in api_keys:
+    user_id, privileged = checkKey(key)
+    if not user_id:
         return jsonify({"error": "Invalid API key"}), 403
-    user_id = api_keys[key]
+
+    if request.args.get('global', 'false').lower() == 'true':
+        if not privileged:
+            return jsonify({"error": "Not authorized to view global logs"}), 403
+        user_id = None
+    elif privileged and request.args.get('userid'):
+        user_id = request.args['userid']
+
     logs = getLogs(user=user_id, mode=mode)
-    log_list = []
-    for log in logs:
-        log_data = {
-            'id': log[0],
-            'mode': log[2],
-            'date': log[3],
-            'operator': log[4],
-            'number': log[5],
-            'type': log[6],
-            'line': log[7],
-            'start': log[8],
-            'end': log[9],
-            'notes': log[10],
-            'tags': log[11],
-            'start_time': log[12],
-            'end_time': log[13],
-        }
-        log_list.append(log_data)
-    return jsonify(log_list)
+    return jsonify([api_log_data(log) for log in logs])
 
 @app.route('/api/<key>/logs.csv')
 def apiUserLogsCSV(key):
@@ -815,10 +992,7 @@ def apiUserLogsCSV(key):
         user_id = userid
         
     logs = getLogs(user=user_id, mode=mode)
-    csv_data = "id,number,type,date,line,start,end,note,operator,mode,tag,start_time,end_time\n"
-    for log in logs:
-        csv_data += f'{log[0]},{log[5]},{log[6]},{log[3]},{log[7]},{log[8]},{log[9]},"{log[10]}",{log[4]},{log[2]},{log[11]},{log[12] or ""},{log[13] or ""}\n'
-    return csv_data, 200, {'Content-Type': 'text/csv; charset=utf-8'}
+    return api_csv_response(logs, mode)
 
 # get single log by id user facing api
 @app.route('/api/<key>/log/<int:id>')
@@ -835,29 +1009,14 @@ def apiUserSingleLog(key, id):
         return jsonify({"error": "Log not found or not allowed to be viewed!"}), 404
     
     log = logs[0]
-    log_data = {
-        'user': log[1],
-        'id': log[0],
-        'mode': log[2],
-        'date': log[3],
-        'operator': log[4],
-        'number': log[5],
-        'type': log[6],
-        'line': log[7],
-        'start': log[8],
-        'end': log[9],
-        'notes': log[10],
-        'tags': log[11],
-        'start_time': log[12],
-        'end_time': log[13],
-    }
-    return jsonify(log_data)
+    return jsonify(api_log_data(log, include_user=privileged))
 
 # csv via auth token
 @app.route('/api/logs.csv')
 def apiUserLogsCSVAuth():
     mode = request.args.get('mode', None)
-    userid = session.get('user')['userinfo']['sub']
+    user = session.get('user') or {}
+    userid = user.get('userinfo', {}).get('sub')
     
     if mode == 'All':
         mode = None
@@ -866,16 +1025,7 @@ def apiUserLogsCSVAuth():
         return jsonify({"error": "Invalid API key"}), 403
     
     logs = getLogs(user=userid, mode=mode)
-    csv_data = "id,mode,date,operator,number,type,line,start,end,notes,tags\n"
-    csv_data = "id,number,type,date,line,start,end,note,operator,mode,tag,start_time,end_time\n"
-    for log in logs:
-        csv_data += f'{log[0]},{log[5]},{log[6]},{log[3]},{log[7]},{log[8]},{log[9]},"{log[10]}",{log[4]},{log[2]},{log[11]},{log[12] or ""},{log[13] or ""}\n'
-    filename = f"logs-{mode if mode else 'all'}.csv"
-    headers = {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': f'attachment; filename="{filename}"'
-    }
-    return csv_data, 200, headers
+    return api_csv_response(logs, mode)
 
 # user facing add log
 @app.route('/api/<key>/addLog', methods=['POST'])
@@ -883,48 +1033,47 @@ def apiAddLog(key):
     userid, privileged = checkKey(key)
     if not userid:
         return jsonify({"error": "Invalid API key"}), 403
-    logInfo = request.form
-        
-    # thinh to make it so only tpv can add logs for other users
-    if logInfo.get('userid') != userid:
+    logInfo = request.get_json(silent=True) or request.form.to_dict()
+    target_userid = logInfo.get('userid') or userid
+
+    if target_userid != userid:
         if privileged:
-            userid = logInfo.get('userid')
+            userid = target_userid
         else:
             return jsonify({"error": "Not authorized to log for other users!"}), 403
-    
-    if logInfo.get('date') == None:
+
+    required = ('mode', 'start', 'end', 'line', 'number')
+    missing = [field for field in required if not str(logInfo.get(field, '')).strip()]
+    if missing:
+        return jsonify({"error": f"Missing required fields: {', '.join(missing)}"}), 400
+    date = logInfo.get('date')
+    if not date:
         date = datetime.datetime.now().strftime('%Y-%m-%d')
-    else:
-        date = logInfo.get('date')
-    if logInfo.get('type') != None:
-        type = logInfo.get('type')
-        number = logInfo.get('number')
-    else:
-        if logInfo.get('mode') == 'victrain':
-            number, type = setNumber(logInfo.get('number'))
-            if number == None:
-                number = logInfo.get('number')
-            if type == None:
-                type = logInfo.get('type')
-                
-        elif logInfo.get('mode') == 'victram':
-            number, type = setNumberTram(logInfo.get('number'))
-            if number == None:
-                number = logInfo.get('number')
-            if type == None:
-                type = logInfo.get('type')
-                
-    # remove dashes
+
+    vehicle_type = (logInfo.get('type') or '').strip()
+    number = logInfo.get('number', '').strip()
+    if not vehicle_type:
+        if logInfo.get('mode') not in AUTO_DETECT_MODES:
+            return jsonify({"error": "type is required for this mode"}), 400
+        candidates = find_vehicle_candidates(logInfo.get('mode'), number)
+        if len(candidates) > 1:
+            return jsonify({
+                "error": "Multiple vehicles match this number, resubmit with number and type set to one of the candidates.",
+                "candidates": [{"number": n, "type": t} for n, t in candidates],
+            }), 409
+        if candidates:
+            number, vehicle_type = candidates[0]
+        else:
+            vehicle_type = None
+
     if number.endswith('-'):
         number = number[:-1]
-    
-            
-    # check date format
+
     try:
         datetime.datetime.strptime(date, '%Y-%m-%d')
-    except ValueError:
+    except (TypeError, ValueError):
         return jsonify({"error": "Invalid date format, should be YYYY-MM-DD"}), 400
-    
+
     logInfo = dict(logInfo)
     try:
         logInfo['start_time'] = clean_time(logInfo.get('start_time'))
@@ -934,14 +1083,10 @@ def apiAddLog(key):
     logInfo['user'] = userid
     logInfo['date'] = date
     logInfo['number'] = number
-    logInfo['type'] = type
-    logInfo['user'] = userid
+    logInfo['type'] = vehicle_type
     logInfo['tags'] = None
     logInfo['operator'] = getOperator(logInfo.get('mode'), logInfo.get('type'))
-    
-    if logInfo.get('note') == None:
-        logInfo['note'] = ''
-    
+
     success = logTrip(
         user=logInfo.get('user'),
         mode=logInfo.get('mode'),
@@ -952,7 +1097,7 @@ def apiAddLog(key):
         end=logInfo.get('end'),
         line=logInfo.get('line'),
         operator=logInfo.get('operator'),
-        note=logInfo.get('note'),
+        note=logInfo.get('note', logInfo.get('notes', '')),
         tags=logInfo.get('tags'),
         start_time=logInfo.get('start_time'),
         end_time=logInfo.get('end_time'),
@@ -963,8 +1108,7 @@ def apiAddLog(key):
         print(f'error adding log: {logInfo}')
         return jsonify({"error": message}), 500
     else:
-        message = jsonify({**logInfo, 'log_id': success})
-        return message, 200
+        return jsonify({**logInfo, 'log_id': success}), 200
     
 # user facing delete log via API key
 @app.route('/api/<key>/deleteLog', methods=['POST'])
@@ -976,6 +1120,8 @@ def apiDeleteLog(key):
 
     data = request.get_json() or request.form
     logID = data.get('id')
+    if not logID:
+        return jsonify({"error": "Log id is required"}), 400
     useridLogToDelete = data.get('userid', userid)
 
     # Only privileged keys can delete logs for other users
