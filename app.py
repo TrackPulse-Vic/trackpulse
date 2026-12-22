@@ -22,7 +22,8 @@ from scripts.liveTrip import LiveTripError, findLiveTrip
 from scripts.log import getOperator, logTrip
 from scripts.map.main import getVehiclePositions
 from scripts.reader import countLogs, deleteLog, getLogs, updateLog
-from scripts.timetable import updateTimetable
+from scripts.timetable import getNetwork, updateTimetable
+from scripts.trainNetwork import travelledNetwork
 from scripts.trainset import findSets, findTramSets, trainInfo
 from scripts.userDBmanager import addUser, getUser, setPrivacy
 from scripts.vrpApi import getTrainImage
@@ -867,6 +868,26 @@ def trainLogsCSV():
         'Content-Type': 'text/csv; charset=utf-8',
         'Content-Disposition': 'attachment; filename="train-logs.csv"'
     }
+
+# map of everywhere the user has been on the train network
+@app.route('/travelmap')
+def travelMapPage():
+    if not session.get("user"):
+        return redirect('/login')
+    updateTimetable()
+    return render_template('travelmap.html', lineColors=lineColors['victrain'])
+
+@app.route('/api/travelMap')
+def apiTravelMap():
+    if not session.get("user"):
+        return jsonify({"error": "Log in to see your map."}), 401
+    updateTimetable()
+    network = getNetwork()
+    if not network:
+        return jsonify({"error": "The PTV train network is still downloading."}), 503
+    logs = getLogs(user=session.get('user')['userinfo']['sub'], mode='victrain')
+    travelled = travelledNetwork(network, [(log[8], log[9], log[7], log[3]) for log in logs])
+    return jsonify({'network': {'stations': network[0], 'edges': network[1]}, 'travelled': travelled})
 
 # TRAIN SEARCH AND MAP PAGE
 @app.route('/map/<mode>')
