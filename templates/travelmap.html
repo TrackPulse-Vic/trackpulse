@@ -13,18 +13,17 @@
 </head>
 <body>
     {% include 'navbar.html' %}
-    <h1>My train map</h1>
-    <p id="map-status" role="status">Loading your map...</p>
+    <h1>My Map</h1>
+    <p id="map-status" role="status">Loading...</p>
     <div class="map-views" role="group" aria-label="Map view">
         <button type="button" data-view="lines" aria-pressed="true">Line colours</button>
         <button type="button" data-view="heat" aria-pressed="false">Heat map</button>
         <div id="heat-legend" hidden>Trips:</div>
     </div>
     <div id="travel-map"></div>
-    <p>Solid track is where you've been, dashed grey is where you haven't. Click a section or station for more.
-        Trips are drawn the shortest way between the two stations, so City Loop trips might not match the way you went.</p>
+    <p>Dashed lines are where you haven't been. Click a line or station for more info.<br>City loop trips might show the wrong way around.</p>
     <details id="busiest" hidden>
-        <summary>Trips on each section</summary>
+        <summary>Most travelled</summary>
         <table>
             <thead><tr><th>Section</th><th>Trips</th></tr></thead>
             <tbody></tbody>
@@ -37,7 +36,7 @@
 
     <script>
         const lineColors = {{ lineColors|tojson }};
-        const heatColors = ['#8a3b12', '#b9501a', '#e8731f', '#ffa552', '#ffe0b8']; // fewest to most trips
+        const heatColors = ['#5436a0', '#8237b0', '#b53a9c', '#e0457f', '#fa6a50', '#ff9233', '#ffc044', '#fdf3a0']; // fewest to most trips
         const viewButtons = document.querySelectorAll('.map-views button');
         const statusText = document.getElementById('map-status');
 
@@ -71,7 +70,7 @@
             const sections = edges.map((edge, i) => {
                 const trips = travelled.edges[i];
                 const name = `${stations[edge.a][0]} - ${stations[edge.b][0]}`;
-                const count = trips ? plural(trips.trips, 'trip') : 'Not travelled yet';
+                const count = trips ? plural(trips.trips, 'trip') : 'Not done yet';
                 total += edge.length;
                 done += trips ? edge.length : 0;
                 const layer = L.polyline(edge.path)
@@ -85,7 +84,7 @@
                 const been = visited.has(key);
                 return L.circleMarker([lat, lon], {
                     radius: 3, weight: 1, color: been ? '#111' : '#555', fillColor: been ? '#fff' : '#8a8a8a', fillOpacity: 1
-                }).bindPopup(popup(name, been ? 'Been to or through' : 'Not visited yet')).addTo(map);
+                }).bindPopup(popup(name, been ? 'Been here' : 'Not done yet')).addTo(map);
             });
             const resizeDots = () => dots.forEach((dot) => dot.setRadius(map.getZoom() >= 13 ? 6 : map.getZoom() >= 11 ? 4 : 2));
             map.on('zoomend', resizeDots);
@@ -112,7 +111,7 @@
                 sections.forEach(({ layer, trips, color }) => {
                     const step = stepOf(trips);
                     layer.setStyle(!trips ? { color: '#b5b5b5', weight: 2, opacity: .9, dashArray: '4 6' }
-                        : heat ? { color: stepColors[step], weight: 4 + step, opacity: 1 }
+                        : heat ? { color: stepColors[step], weight: 4 + 4 * step / Math.max(1, steps.length - 1), opacity: 1 }
                         : { color, weight: 5, opacity: 1 });
                 });
                 // busiest track on top, then the stations
@@ -136,13 +135,12 @@
             document.getElementById('busiest').hidden = !travelledSections.length;
 
             const percent = total ? Math.floor(done / total * 1000) / 10 : 0;
-            statusText.textContent = `You've covered ${percent}% of the network: ${Math.round(done / 1000)} of ${Math.round(total / 1000)} km, `
-                + `and ${visited.size} of ${dots.length} stations.`;
+            statusText.textContent = `${percent}% done, ${Math.round(done / 1000)} of ${Math.round(total / 1000)} km and ${visited.size} of ${dots.length} stations`;
 
             if (travelled.unmatched.length) {
                 const details = document.getElementById('unmatched');
                 const count = travelled.unmatched.reduce((sum, item) => sum + item.count, 0);
-                details.querySelector('summary').textContent = `${plural(count, 'trip')} couldn't be put on the map`;
+                details.querySelector('summary').textContent = `${plural(count, 'trip')} not on the map`;
                 travelled.unmatched.forEach((item) => {
                     const row = document.createElement('li');
                     row.textContent = item.count > 1 ? `${item.trip} (${item.count})` : item.trip;
@@ -157,7 +155,7 @@
                 const response = await fetch('{{ url_for("apiTravelMap") }}');
                 const data = await response.json();
                 if (response.status === 503) {
-                    statusText.textContent = `${data.error} This page will update when it's ready.`;
+                    statusText.textContent = data.error;
                     setTimeout(load, 5000);
                 } else if (!response.ok) {
                     statusText.textContent = data.error;
@@ -166,7 +164,7 @@
                 }
             } catch (error) {
                 console.error('Failed to load travel map:', error);
-                statusText.textContent = "Couldn't load your map, please try again.";
+                statusText.textContent = "Couldn't load the map, try again";
             }
         };
         load();

@@ -538,14 +538,14 @@ def apiStops():
 @app.route('/api/liveTrip')
 def apiLiveTrip():
     if not session.get("user"):
-        return jsonify({"error": "Log in to look up live times."}), 401
+        return jsonify({"error": "You need to log in first"}), 401
     try:
         return jsonify(findLiveTrip(request.args.get('number'), request.args.get('start'), request.args.get('end')))
     except LiveTripError as e:
         return jsonify({"error": str(e)}), e.status
     except Exception as e:
         print(f"Error in /api/liveTrip: {e}")
-        return jsonify({"error": "Something went wrong finding the live times."}), 500
+        return jsonify({"error": "Something broke, try again"}), 500
 
 # view log page
 @app.route('/view')
@@ -654,7 +654,7 @@ def handle_log_submission(form_data):
         start_time = clean_time(logInfo.get('start_time'))
         end_time = clean_time(logInfo.get('end_time'))
     except ValueError:
-        return None, False, 'Times need to be in HH:MM format.'
+        return None, False, 'Times need to be like 14:05'
 
     # get type and number of the vehicle
     candidate = (logInfo.get('candidate') or '').strip()
@@ -787,7 +787,7 @@ def editLogAPI():
             start_time = clean_time(data['start_time']) if 'start_time' in data else None
             end_time = clean_time(data['end_time']) if 'end_time' in data else None
         except ValueError:
-            return 'Times need to be in HH:MM format.', 400
+            return 'Times need to be like 14:05', 400
 
         updated = updateLog(
             logID=log_id,
@@ -880,11 +880,11 @@ def travelMapPage():
 @app.route('/api/travelMap')
 def apiTravelMap():
     if not session.get("user"):
-        return jsonify({"error": "Log in to see your map."}), 401
+        return jsonify({"error": "You need to log in first"}), 401
     updateTimetable()
     network = getNetwork()
     if not network:
-        return jsonify({"error": "The PTV train network is still downloading."}), 503
+        return jsonify({"error": "Downloading the map, give it a minute"}), 503
     logs = getLogs(user=session.get('user')['userinfo']['sub'], mode='victrain')
     travelled = travelledNetwork(network, [(log[8], log[9], log[7], log[3]) for log in logs])
     return jsonify({'network': {'stations': network[0], 'edges': network[1]}, 'travelled': travelled})
