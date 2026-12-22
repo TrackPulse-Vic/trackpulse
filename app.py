@@ -892,7 +892,7 @@ def apiTravelMap():
         year = str(trip[3] or '')[:4]
         if len(year) == 4 and year.isdigit():
             tripsByYear.setdefault(year, []).append(trip)
-    travelled = {'all': travelledNetwork(network, trips)}
+    travelled = {'all': travelledNetwork(network, trips, replay=True)}
     for year, yearTrips in tripsByYear.items():
         travelled[year] = travelledNetwork(network, yearTrips)
     return jsonify({'network': {'stations': network[0], 'edges': network[1]}, 'travelled': travelled})
