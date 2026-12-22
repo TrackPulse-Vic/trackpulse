@@ -185,10 +185,11 @@ def buildNetwork(feeds):
     return stations, list(edges.values())
 
 
-def travelledNetwork(network, trips):
+def travelledNetwork(network, trips, replay=False):
     """
     network is the (stations, edges) from buildNetwork, trips is [(start, end, line, date)].
     Returns the trip count and most used line of each travelled edge, by its position in edges.
+    replay adds the edges travelled each day: {'paths': [[edge]], 'days': [[date, [path]]]}.
     """
     stations, edges = network
     graph = _makeGraph(edges)
@@ -197,10 +198,12 @@ def travelledNetwork(network, trips):
     visited = set()
     unmatched = Counter()
 
-    grouped = Counter(
+    keys = [
         (stationKey(start), stationKey(end), line, (date or '') >= METRO_TUNNEL_OPENED, start, end)
         for start, end, line, date in trips
-    )
+    ]
+    grouped = Counter(keys)
+    paths = {}
     for (start, end, line, tunnel_open, start_name, end_name), count in grouped.items():
         def cost(edge):
             if not tunnel_open and (edge['a'] in METRO_TUNNEL or edge['b'] in METRO_TUNNEL):
@@ -213,12 +216,21 @@ def travelledNetwork(network, trips):
         if not path:
             unmatched[f'{start_name} to {end_name}'] += count
             continue
+        paths[start, end, line, tunnel_open, start_name, end_name] = [positions[id(edge)] for edge in path]
         for edge in path:
             counts[positions[id(edge)]][line] += count
             visited |= {edge['a'], edge['b']}
 
-    return {
+    travelled = {
         'edges': {i: {'trips': sum(lines.values()), 'line': lines.most_common(1)[0][0]} for i, lines in counts.items()},
         'stations': sorted(visited),
         'unmatched': [{'trip': trip, 'count': count} for trip, count in unmatched.most_common()],
     }
+    if replay:
+        numbers = {key: i for i, key in enumerate(paths)}
+        days = defaultdict(list)
+        for key, trip in zip(keys, trips):
+            if key in numbers and re.fullmatch(r'\d{4}-\d\d-\d\d', trip[3] or ''):
+                days[trip[3]].append(numbers[key])
+        travelled['replay'] = {'paths': list(paths.values()), 'days': sorted(days.items())}
+    return travelled

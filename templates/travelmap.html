@@ -21,8 +21,11 @@
         <select id="map-year" aria-label="Year" hidden>
             <option value="all">All years</option>
         </select>
+        <button type="button" id="replay" hidden>Replay</button>
+        <button type="button" id="replay-stop" hidden>Stop</button>
         <div id="heat-legend" hidden></div>
     </div>
+    <input type="range" id="replay-day" min="0" step="1" aria-label="Replay date" hidden>
     <div id="travel-map"></div>
     <p>Dashed lines are where you haven't been. Click a line or station for more info.<br>City loop trips might show the wrong way around.</p>
     <details id="busiest" hidden>
@@ -40,7 +43,7 @@
     <script>
         const lineColors = {{ lineColors|tojson }};
         const heatColors = ['#5436a0', '#7c37ae', '#aa3ba0', '#d24389', '#ed596b', '#fc7948', '#ff9c37', '#ffbc42', '#ffd873', '#fdf3a0']; // fewest to most trips
-        const viewButtons = document.querySelectorAll('.map-views button');
+        const viewButtons = document.querySelectorAll('.map-views [data-view]');
         const yearSelect = document.getElementById('map-year');
         const statusText = document.getElementById('map-status');
 
@@ -69,67 +72,75 @@
             const { stations, edges } = network;
             const total = edges.reduce((sum, edge) => sum + edge.length, 0);
             let view = localStorage.getItem('travelMapView') === 'heat' ? 'heat' : 'lines';
+            let shown = travelled.all; // what's on the map now, part of a year while replaying
+            let steps = [];
+            let stepColors = [];
 
-            const sections = edges.map((edge) => ({
-                edge,
-                name: `${stations[edge.a][0]} - ${stations[edge.b][0]}`,
-                layer: L.polyline(edge.path).bindPopup('').bindTooltip('', { sticky: true }).addTo(map)
-            }));
+            const inYear = () => yearSelect.value === 'all' ? '' : ` in ${yearSelect.value}`;
+            const notDone = () => yearSelect.value === 'all' ? 'Not done yet' : `Not done${inYear()}`;
+            const tripsOn = (i) => shown.edges[i] ? shown.edges[i].trips : 0;
+            const tripsText = (i) => tripsOn(i) ? plural(tripsOn(i), 'trip') + inYear() : notDone();
+
+            const sections = edges.map((edge, i) => {
+                const name = `${stations[edge.a][0]} - ${stations[edge.b][0]}`;
+                const layer = L.polyline(edge.path)
+                    .bindPopup(() => popup(name, tripsText(i), edge.lines.join(', ')))
+                    .bindTooltip(() => popup(name, tripsText(i)), { sticky: true })
+                    .addTo(map);
+                return { edge, name, layer };
+            });
             const dots = Object.entries(stations).map(([key, [name, lat, lon]]) => ({
-                key, name, layer: L.circleMarker([lat, lon], { radius: 3, weight: 1, fillOpacity: 1 }).bindPopup('').addTo(map)
+                key, layer: L.circleMarker([lat, lon], { radius: 3, weight: 1, fillOpacity: 1 })
+                    .bindPopup(() => popup(name, shown.stations.has(key) ? `Been here${inYear()}` : notDone())).addTo(map)
             }));
             const resizeDots = () => dots.forEach(({ layer }) => layer.setRadius(map.getZoom() >= 13 ? 6 : map.getZoom() >= 11 ? 4 : 2));
             map.on('zoomend', resizeDots);
             resizeDots();
 
-            const show = () => {
-                const year = yearSelect.value;
-                const shown = travelled[year];
-                const inYear = year === 'all' ? '' : ` in ${year}`;
-                const notDone = year === 'all' ? 'Not done yet' : `Not done${inYear}`;
+            const paint = (data, date, isNew = () => false) => {
+                shown = data;
                 const heat = view === 'heat';
-                const tripsOn = (i) => shown.edges[i] ? shown.edges[i].trips : 0;
-
-                // a few sections get most of the trips, so each step covers a bigger range than the last
-                const busiest = Math.max(0, ...sections.map((_, i) => tripsOn(i)));
-                const steps = [...new Set(heatColors.map((_, i) => Math.round(busiest ** (i / heatColors.length))))].filter((from) => from >= 1 && from <= busiest);
-                const stepColors = heatColors.slice(heatColors.length - steps.length);
-
                 let done = 0;
-                const travelledSections = [];
-                sections.forEach(({ edge, name, layer }, i) => {
+                sections.forEach(({ edge, layer }, i) => {
                     const trips = tripsOn(i);
-                    const count = trips ? plural(trips, 'trip') + inYear : notDone;
+                    done += trips ? edge.length : 0;
                     if (!trips) {
                         layer.setStyle({ color: '#b5b5b5', weight: 2, opacity: .9, dashArray: '4 6' });
+                    } else if (isNew(i)) {
+                        layer.setStyle({ color: '#fff', weight: 8, opacity: 1, dashArray: null });
                     } else if (heat) {
                         const step = steps.findLastIndex((from) => trips >= from);
                         layer.setStyle({ color: stepColors[step], weight: 4 + 4 * step / Math.max(1, steps.length - 1), opacity: 1, dashArray: null });
                     } else {
                         layer.setStyle({ color: lineColors[shown.edges[i].line] || lineColors[edge.lines[0]] || '#d0bcff', weight: 5, opacity: 1, dashArray: null });
                     }
-                    layer.setPopupContent(popup(name, count, edge.lines.join(', ')));
-                    layer.setTooltipContent(popup(name, count));
-                    if (trips) {
-                        done += edge.length;
-                        travelledSections.push({ name, trips, layer });
-                    }
                 });
-
-                const visited = new Set(shown.stations);
-                dots.forEach(({ key, name, layer }) => {
-                    const been = visited.has(key);
+                dots.forEach(({ key, layer }) => {
+                    const been = shown.stations.has(key);
                     layer.setStyle({ color: been ? '#111' : '#555', fillColor: been ? '#fff' : '#8a8a8a' });
-                    layer.setPopupContent(popup(name, been ? `Been here${inYear}` : notDone));
                 });
+                const percent = total ? Math.floor(done / total * 1000) / 10 : 0;
+                statusText.textContent = `${date ? `${date}, ` : ''}${percent}% done${date ? '' : inYear()}, ${Math.round(done / 1000)} of ${Math.round(total / 1000)} km and ${shown.stations.size} of ${dots.length} stations`;
+            };
+
+            const show = () => {
+                const data = travelled[yearSelect.value];
+                shown = { edges: data.edges, stations: new Set(data.stations) };
+                map.closePopup();
+
+                // a few sections get most of the trips, so each step covers a bigger range than the last
+                const busiest = Math.max(0, ...sections.map((_, i) => tripsOn(i)));
+                steps = [...new Set(heatColors.map((_, i) => Math.round(busiest ** (i / heatColors.length))))].filter((from) => from >= 1 && from <= busiest);
+                stepColors = heatColors.slice(heatColors.length - steps.length);
+                paint(shown);
 
                 // busiest track on top, then the stations
-                travelledSections.sort((a, b) => b.trips - a.trips);
+                const travelledSections = sections.map(({ name, layer }, i) => ({ name, layer, trips: tripsOn(i) }))
+                    .filter(({ trips }) => trips).sort((a, b) => b.trips - a.trips);
                 [...travelledSections].reverse().forEach(({ layer }) => layer.bringToFront());
                 dots.forEach(({ layer }) => layer.bringToFront());
 
-                const legend = document.getElementById('heat-legend');
-                legend.replaceChildren('Trips:', ...steps.map((from, i) => {
+                document.getElementById('heat-legend').replaceChildren('Trips:', ...steps.map((from, i) => {
                     const to = i + 1 < steps.length ? steps[i + 1] - 1 : busiest;
                     const item = document.createElement('span');
                     const swatch = document.createElement('i');
@@ -137,8 +148,6 @@
                     item.append(swatch, from === to ? `${from}` : `${from}-${to}`);
                     return item;
                 }));
-                legend.hidden = !heat || !steps.length;
-                viewButtons.forEach((button) => button.setAttribute('aria-pressed', button.dataset.view === view));
 
                 document.querySelector('#busiest tbody').replaceChildren(...travelledSections.map(({ name, trips }) => {
                     const row = document.createElement('tr');
@@ -148,30 +157,122 @@
                 }));
                 document.getElementById('busiest').hidden = !travelledSections.length;
 
-                const percent = total ? Math.floor(done / total * 1000) / 10 : 0;
-                statusText.textContent = `${percent}% done${inYear}, ${Math.round(done / 1000)} of ${Math.round(total / 1000)} km and ${visited.size} of ${dots.length} stations`;
-
                 const unmatched = document.getElementById('unmatched');
-                unmatched.querySelector('summary').textContent = `${plural(shown.unmatched.reduce((sum, item) => sum + item.count, 0), 'trip')} not on the map`;
-                unmatched.querySelector('ul').replaceChildren(...shown.unmatched.map((item) => {
+                unmatched.querySelector('summary').textContent = `${plural(data.unmatched.reduce((sum, item) => sum + item.count, 0), 'trip')} not on the map`;
+                unmatched.querySelector('ul').replaceChildren(...data.unmatched.map((item) => {
                     const row = document.createElement('li');
                     row.textContent = item.count > 1 ? `${item.trip} (${item.count})` : item.trip;
                     return row;
                 }));
-                unmatched.hidden = !shown.unmatched.length;
+                unmatched.hidden = !data.unmatched.length;
             };
+
+            const showButtons = () => {
+                viewButtons.forEach((button) => button.setAttribute('aria-pressed', button.dataset.view === view));
+                document.getElementById('heat-legend').hidden = view !== 'heat' || !steps.length;
+            };
+
+            const replayButton = document.getElementById('replay');
+            const stopButton = document.getElementById('replay-stop');
+            const daySlider = document.getElementById('replay-day');
+            const { paths, days: allDays } = travelled.all.replay;
+            let days = [];
+            let position = 0;
+            let frame = null;
+            let replaying = false;
+
+            const daysShown = () => allDays.filter(([date]) => yearSelect.value === 'all' || date.startsWith(yearSelect.value));
+            const replayLength = () => Math.min(30000, Math.max(4000, days.length * 150)); // milliseconds
+
+            const paintDay = () => {
+                const day = Math.min(days.length - 1, Math.floor(position));
+                const final = travelled[yearSelect.value].edges;
+                const data = { edges: {}, stations: new Set() };
+                const firstDay = {};
+                for (let i = 0; i <= day; i++) {
+                    days[i][1].forEach((path) => paths[path].forEach((edge) => {
+                        if (!data.edges[edge]) {
+                            data.edges[edge] = { trips: 0, line: final[edge].line };
+                            data.stations.add(edges[edge].a).add(edges[edge].b);
+                            firstDay[edge] = i;
+                        }
+                        data.edges[edge].trips++;
+                    }));
+                }
+                // new track is white for about half a second
+                const newDays = 500 / (replayLength() / days.length);
+                const date = new Date(`${days[day][0]}T00:00`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+                paint(data, date, (edge) => position - firstDay[edge] < newDays);
+                daySlider.value = day;
+                daySlider.setAttribute('aria-valuetext', date);
+            };
+
+            const pause = () => {
+                cancelAnimationFrame(frame);
+                frame = null;
+                replayButton.textContent = replaying ? 'Play' : 'Replay';
+            };
+            const stopReplay = () => {
+                replaying = false;
+                pause();
+                stopButton.hidden = daySlider.hidden = true;
+                statusText.removeAttribute('aria-live');
+                replayButton.hidden = !daysShown().length;
+                show();
+                showButtons();
+            };
+            const play = () => {
+                if (!replaying) {
+                    replaying = true;
+                    days = daysShown();
+                    position = 0;
+                    daySlider.max = days.length - 1;
+                    stopButton.hidden = daySlider.hidden = false;
+                    statusText.setAttribute('aria-live', 'off'); // it changes too fast to read out
+                    map.closePopup();
+                }
+                replayButton.textContent = 'Pause';
+                let last = null;
+                const tick = (now) => {
+                    // a hidden tab stops the frames, so don't jump ahead when it comes back
+                    position += last === null ? 0 : Math.min(100, now - last) / replayLength() * days.length;
+                    last = now;
+                    if (position >= days.length) {
+                        stopReplay();
+                        return;
+                    }
+                    paintDay();
+                    frame = requestAnimationFrame(tick);
+                };
+                frame = requestAnimationFrame(tick);
+            };
+            replayButton.addEventListener('click', () => frame === null ? play() : pause());
+            stopButton.addEventListener('click', () => {
+                stopReplay();
+                replayButton.focus();
+            });
+            daySlider.addEventListener('input', () => {
+                pause();
+                position = Number(daySlider.value);
+                paintDay();
+            });
 
             const years = Object.keys(travelled).filter((year) => year !== 'all').sort().reverse();
             years.forEach((year) => yearSelect.add(new Option(year, year)));
             yearSelect.value = 'all'; // browsers can restore the old choice on reload
             yearSelect.hidden = !years.length;
-            yearSelect.addEventListener('change', show);
+            yearSelect.addEventListener('change', stopReplay);
             viewButtons.forEach((button) => button.addEventListener('click', () => {
                 view = button.dataset.view;
                 localStorage.setItem('travelMapView', view);
-                show();
+                showButtons();
+                if (replaying) {
+                    paintDay();
+                } else {
+                    paint(shown);
+                }
             }));
-            show();
+            stopReplay();
         };
 
         const load = async () => {
