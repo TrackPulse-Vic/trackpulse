@@ -90,8 +90,8 @@
                 return { edge, name, layer };
             });
             const dots = Object.entries(stations).map(([key, [name, lat, lon]]) => ({
-                key, layer: L.circleMarker([lat, lon], { radius: 3, weight: 1, fillOpacity: 1 })
-                    .bindPopup(() => popup(name, shown.stations.has(key) ? `Been here${inYear()}` : notDone())).addTo(map)
+                key, layer: L.circleMarker([lat, lon], { radius: 3, weight: 1, color: '#111', fillColor: '#fff', fillOpacity: 1 })
+                    .bindPopup(() => popup(name, `Been here${inYear()}`))
             }));
             const resizeDots = () => dots.forEach(({ layer }) => layer.setRadius(map.getZoom() >= 13 ? 6 : map.getZoom() >= 11 ? 4 : 2));
             map.on('zoomend', resizeDots);
@@ -116,8 +116,11 @@
                     }
                 });
                 dots.forEach(({ key, layer }) => {
-                    const been = shown.stations.has(key);
-                    layer.setStyle({ color: been ? '#111' : '#555', fillColor: been ? '#fff' : '#8a8a8a' });
+                    if (shown.stations.has(key)) {
+                        layer.addTo(map);
+                    } else {
+                        layer.remove();
+                    }
                 });
                 const percent = total ? Math.floor(done / total * 1000) / 10 : 0;
                 statusText.textContent = `${date ? `${date}, ` : ''}${percent}% done${date ? '' : inYear()}, ${Math.round(done / 1000)} of ${Math.round(total / 1000)} km and ${shown.stations.size} of ${dots.length} stations`;
