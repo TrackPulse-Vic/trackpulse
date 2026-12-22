@@ -157,13 +157,13 @@ def findLiveTrip(number, start, end):
     start_key, end_key = stationKey(start or ''), stationKey(end or '')
 
     if not _digits(number) or not start_key or not end_key:
-        raise LiveTripError('Enter a carriage number, start and end first.', 400)
+        raise LiveTripError('Enter the carriage number, start and end first', 400)
     if start_key == end_key:
-        raise LiveTripError('The start and end need to be different stations.', 400)
+        raise LiveTripError('Start and end are the same station', 400)
 
     updateTimetable()
     if not timetableReady():
-        raise LiveTripError('The PTV timetable is still downloading, try again in a minute.', 503)
+        raise LiveTripError('Still downloading the timetable, try again in a minute', 503)
 
     sets = _findSets(number) or [(number, operator, {_digits(number)}) for operator in ('metro', 'vline')]
     if vline_only:
@@ -202,13 +202,13 @@ def findLiveTrip(number, start, end):
 
     if not found:
         if failed:
-            raise LiveTripError("Couldn't get live data from PTV, try again soon.", 502)
+            raise LiveTripError("PTV isn't working right now, try again soon", 502)
         if running:
-            raise LiveTripError(f"{number} is running, but its current trip doesn't go from {start} to {end}, or PTV has no times for those stops.")
-        raise LiveTripError(f'{number} is not on a trip PTV is tracking right now.')
+            raise LiveTripError(f"{number} isn't going from {start} to {end} right now")
+        raise LiveTripError(f"Can't find {number}, it might not be running")
 
     if len({carriage for _, carriage, _, _ in found}) > 1:
-        raise LiveTripError(f'More than one train matches {number}. Add the M or T from the end of a Metro carriage number, or put a V in front of a VLocity one.', 409)
+        raise LiveTripError(f'There is more than one {number}. Add the M or T on the end, or a V at the start for VLocity', 409)
 
     # trains are listed on their next trip too, so use the one closest to now
     now = time.time()

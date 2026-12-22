@@ -70,7 +70,7 @@
                 {% if mode == 'victrain' %}
                 <div class="live-lookup">
                     <button type="button" id="find-times">Find live times</button>
-                    <p id="live-status" role="status">Uses live PTV data, so look it up while the train is running.</p>
+                    <p id="live-status" role="status">Only works while the train is running</p>
                 </div>
                 {{ lineField() }}
                 {% endif %}
@@ -197,7 +197,7 @@
                 }
 
                 findTimesButton.disabled = true;
-                showStatus('Finding your train...');
+                showStatus('Looking...');
                 try {
                     const query = new URLSearchParams(inputs.map((input) => [input.id, input.value]));
                     const response = await fetch(`{{ url_for('apiLiveTrip') }}?${query}`);
@@ -218,15 +218,15 @@
                         line.dispatchEvent(new Event('change'));
                     }
 
-                    const describe = (stop) => `${stop.time} (${stop.live ? 'live' : 'timetable'})`;
-                    let message = `Found ${trip.consist}: ${describe(trip.start)} to ${describe(trip.end)}.`;
+                    const describe = (stop) => `${stop.time}${stop.live ? '' : ' (timetable)'}`;
+                    let message = `Found ${trip.consist}, ${describe(trip.start)} to ${describe(trip.end)}`;
                     if (!trip.start.live || !trip.end.live) {
-                        message += ' PTV has no live time for one of the stops, so check the timetable time is right.';
+                        message += '. Fix the timetable one if the train was late';
                     }
                     showStatus(message, 'success');
                 } catch (error) {
                     console.error('Live times lookup failed:', error);
-                    showStatus("Couldn't look up live times, please try again.", 'error');
+                    showStatus("Something broke, try again", 'error');
                 } finally {
                     findTimesButton.disabled = false;
                 }
