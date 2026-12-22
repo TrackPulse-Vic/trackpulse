@@ -14,6 +14,7 @@ import requests
 from dotenv import load_dotenv
 
 from scripts.timetable import getStopNames, getTripStops, timetableReady, updateTimetable
+from scripts.trainNetwork import LINES, stationKey
 
 load_dotenv()
 
@@ -21,17 +22,6 @@ FEED_URL = 'https://api.opendata.transport.vic.gov.au/opendata/public-transport/
 CACHE_SECONDS = 20  # the api is rate limited, so share responses between users
 MELBOURNE = ZoneInfo('Australia/Melbourne')
 VLINE_TYPES = ('Vlocity', 'VLocity', 'N Class')
-
-# route codes used by PTV to the line names on the log form
-LINES = {
-    'ALM': 'Alamein', 'BEG': 'Belgrave', 'CBE': 'Cranbourne', 'CGB': 'Craigieburn',
-    'FKN': 'Frankston', 'GWY': 'Glen Waverley', 'HBE': 'Hurstbridge', 'LIL': 'Lilydale',
-    'MDD': 'Mernda', 'PKM': 'Pakenham', 'RCE': 'Flemington Racecourse', 'SHM': 'Sandringham',
-    'STY': 'Stony Point', 'SUY': 'Sunbury', 'UFD': 'Upfield', 'WER': 'Werribee', 'WIL': 'Williamstown',
-    'ABY': 'Albury', 'ART': 'Ararat', 'BAT': 'Ballarat', 'BDE': 'Bairnsdale', 'BGO': 'Bendigo',
-    'ECH': 'Echuca', 'GEL': 'Geelong', 'MBY': 'Maryborough', 'SER': 'Seymour', 'SNH': 'Shepparton',
-    'SWL': 'Swan Hill', 'TRN': 'Traralgon', 'WBL': 'Warrnambool',
-}
 
 _cache = {}
 _cache_lock = threading.Lock()
@@ -92,12 +82,6 @@ def _findSets(number):
     return matches
 
 
-def _stationKey(name):
-    name = re.sub(r'\s*(railway station|station)\b.*$', '', name.strip(), flags=re.IGNORECASE)
-    key = re.sub(r'[^a-z0-9]', '', name.lower())
-    return 'jolimont' if key == 'jolimontmcg' else key
-
-
 def _eventTime(update, *events):
     for event in events:
         value = update.get(event, {}).get('time')
@@ -140,7 +124,7 @@ def _tripStops(trip, update):
     stops = [stops[seq] for seq in sorted(stops)]
     names = getStopNames([stop['id'] for stop in stops])
     for stop in stops:
-        stop['key'] = _stationKey(names.get(stop['id'], ''))
+        stop['key'] = stationKey(names.get(stop['id'], ''))
     return stops
 
 
@@ -170,7 +154,7 @@ def findLiveTrip(number, start, end):
     vline_only = bool(re.fullmatch(r'[VS]\d{4}', number))
     if vline_only:
         number = number[1:]  # V/Line numbers as shown on the map, eg V1278
-    start_key, end_key = _stationKey(start or ''), _stationKey(end or '')
+    start_key, end_key = stationKey(start or ''), stationKey(end or '')
 
     if not _digits(number) or not start_key or not end_key:
         raise LiveTripError('Enter a carriage number, start and end first.', 400)

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'google-analytics.html' %}
+    <meta charset="UTF-8">
+    <title>My Map - TrackPulse</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/travelmap.css') }}">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
+</head>
+<body>
+    {% include 'navbar.html' %}
+    <h1>My train map</h1>
+    <p id="map-status" role="status">Loading your map...</p>
+    <div class="map-views" role="group" aria-label="Map view">
+        <button type="button" data-view="lines" aria-pressed="true">Line colours</button>
+        <button type="button" data-view="heat" aria-pressed="false">Heat map</button>
+        <div id="heat-legend" hidden>Trips:</div>
+    </div>
+    <div id="travel-map"></div>
+    <p>Solid track is where you've been, dashed grey is where you haven't. Click a section or station for more.
+        Trips are drawn the shortest way between the two stations, so City Loop trips might not match the way you went.</p>
+    <details id="busiest" hidden>
+        <summary>Trips on each section</summary>
+        <table>
+            <thead><tr><th>Section</th><th>Trips</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </details>
+    <details id="unmatched" hidden>
+        <summary></summary>
+        <ul></ul>
+    </details>
+
+    <script>
+        const lineColors = {{ lineColors|tojson }};
+        const heatColors = ['#8a3b12', '#b9501a', '#e8731f', '#ffa552', '#ffe0b8']; // fewest to most trips
+        const viewButtons = document.querySelectorAll('.map-views button');
+        const statusText = document.getElementById('map-status');
+
+        const map = L.map('travel-map', { renderer: L.canvas({ tolerance: 8 }) }).setView([-37.8136, 144.9631], 10);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            className: 'travel-map-tiles',
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, network data from Transport Victoria'
+        }).addTo(map);
+
+        const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+        const popup = (title, ...lines) => {
+            const box = document.createElement('div');
+            const heading = document.createElement('strong');
+            heading.textContent = title;
+            box.append(heading);
+            lines.forEach((line) => {
+                const row = document.createElement('div');
+                row.textContent = line;
+                box.append(row);
+            });
+            return box;
+        };
+
+        const draw = ({ network, travelled }) => {
+            const { stations, edges } = network;
+            const visited = new Set(travelled.stations);
+            let total = 0;
+            let done = 0;
+
+            const sections = edges.map((edge, i) => {
+                const trips = travelled.edges[i];
+                const name = `${stations[edge.a][0]} - ${stations[edge.b][0]}`;
+                const count = trips ? plural(trips.trips, 'trip') : 'Not travelled yet';
+                total += edge.length;
+                done += trips ? edge.length : 0;
+                const layer = L.polyline(edge.path)
+                    .bindPopup(popup(name, count, edge.lines.join(', ')))
+                    .bindTooltip(popup(name, count), { sticky: true })
+                    .addTo(map);
+                return { name, layer, trips: trips ? trips.trips : 0, color: trips && (lineColors[trips.line] || lineColors[edge.lines[0]] || '#d0bcff') };
+            });
+
+            const dots = Object.entries(stations).map(([key, [name, lat, lon]]) => {
+                const been = visited.has(key);
+                return L.circleMarker([lat, lon], {
+                    radius: 3, weight: 1, color: been ? '#111' : '#555', fillColor: been ? '#fff' : '#8a8a8a', fillOpacity: 1
+                }).bindPopup(popup(name, been ? 'Been to or through' : 'Not visited yet')).addTo(map);
+            });
+            const resizeDots = () => dots.forEach((dot) => dot.setRadius(map.getZoom() >= 13 ? 6 : map.getZoom() >= 11 ? 4 : 2));
+            map.on('zoomend', resizeDots);
+            resizeDots();
+
+            // a few sections get most of the trips, so each step covers a bigger range than the last
+            const busiest = Math.max(0, ...sections.map((section) => section.trips));
+            const steps = [...new Set(heatColors.map((_, i) => Math.round(busiest ** (i / heatColors.length))))].filter((from) => from >= 1 && from <= busiest);
+            const stepColors = heatColors.slice(heatColors.length - steps.length);
+            const stepOf = (trips) => steps.findLastIndex((from) => trips >= from);
+
+            const legend = document.getElementById('heat-legend');
+            steps.forEach((from, i) => {
+                const to = i + 1 < steps.length ? steps[i + 1] - 1 : busiest;
+                const item = document.createElement('span');
+                const swatch = document.createElement('i');
+                swatch.style.background = stepColors[i];
+                item.append(swatch, from === to ? `${from}` : `${from}-${to}`);
+                legend.append(item);
+            });
+
+            const showView = (view) => {
+                const heat = view === 'heat';
+                sections.forEach(({ layer, trips, color }) => {
+                    const step = stepOf(trips);
+                    layer.setStyle(!trips ? { color: '#b5b5b5', weight: 2, opacity: .9, dashArray: '4 6' }
+                        : heat ? { color: stepColors[step], weight: 4 + step, opacity: 1 }
+                        : { color, weight: 5, opacity: 1 });
+                });
+                // busiest track on top, then the stations
+                [...sections].sort((a, b) => a.trips - b.trips).forEach(({ layer }) => layer.bringToFront());
+                dots.forEach((dot) => dot.bringToFront());
+                legend.hidden = !heat || !steps.length;
+                viewButtons.forEach((button) => button.setAttribute('aria-pressed', button.dataset.view === view));
+            };
+            viewButtons.forEach((button) => button.addEventListener('click', () => {
+                localStorage.setItem('travelMapView', button.dataset.view);
+                showView(button.dataset.view);
+            }));
+            showView(localStorage.getItem('travelMapView') === 'heat' ? 'heat' : 'lines');
+
+            const travelledSections = sections.filter((section) => section.trips).sort((a, b) => b.trips - a.trips);
+            travelledSections.forEach(({ name, trips }) => {
+                const row = document.querySelector('#busiest tbody').insertRow();
+                row.insertCell().textContent = name;
+                row.insertCell().textContent = trips;
+            });
+            document.getElementById('busiest').hidden = !travelledSections.length;
+
+            const percent = total ? Math.floor(done / total * 1000) / 10 : 0;
+            statusText.textContent = `You've covered ${percent}% of the network: ${Math.round(done / 1000)} of ${Math.round(total / 1000)} km, `
+                + `and ${visited.size} of ${dots.length} stations.`;
+
+            if (travelled.unmatched.length) {
+                const details = document.getElementById('unmatched');
+                const count = travelled.unmatched.reduce((sum, item) => sum + item.count, 0);
+                details.querySelector('summary').textContent = `${plural(count, 'trip')} couldn't be put on the map`;
+                travelled.unmatched.forEach((item) => {
+                    const row = document.createElement('li');
+                    row.textContent = item.count > 1 ? `${item.trip} (${item.count})` : item.trip;
+                    details.querySelector('ul').append(row);
+                });
+                details.hidden = false;
+            }
+        };
+
+        const load = async () => {
+            try {
+                const response = await fetch('{{ url_for("apiTravelMap") }}');
+                const data = await response.json();
+                if (response.status === 503) {
+                    statusText.textContent = `${data.error} This page will update when it's ready.`;
+                    setTimeout(load, 5000);
+                } else if (!response.ok) {
+                    statusText.textContent = data.error;
+                } else {
+                    draw(data);
+                }
+            } catch (error) {
+                console.error('Failed to load travel map:', error);
+                statusText.textContent = "Couldn't load your map, please try again.";
+            }
+        };
+        load();
+    </script>
+</body>
+</html>

@@ -4,8 +4,8 @@ Local copy of the PTV (Transport Victoria) train timetable.
 The live feed only has stops the train hasn't reached yet, and only has stop ids.
 The timetable gives us the stop names and the times of the stops already passed.
 """
-import csv
 import io
+import json
 import os
 import sqlite3
 import threading
@@ -15,9 +15,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
+from scripts.trainNetwork import buildNetwork, readRows
+
 GTFS_URL = 'https://opendata.transport.vic.gov.au/dataset/3f4e292e-7f8a-4ffe-831f-1953be0fe448/resource/8af7737c-5c9e-4022-aa98-911aa04370a7/download/gtfs.zip'
 DB_PATH = 'databases/timetable.db'
 CHECK_INTERVAL = 24 * 60 * 60   # how often to check for a new timetable
+SCHEMA = '2'                    # change this when _build changes, so old copies get rebuilt
 RETRY_INTERVAL = 10 * 60        # wait this long after a failed download
 TRAIN_FEEDS = ('1', '2')        # folders in the zip: 1 = V/Line trains, 2 = Metro trains
 
@@ -73,15 +76,6 @@ def _download_feed(folder):
         return zipfile.ZipFile(io.BytesIO(archive.read(f'{folder}/google_transit.zip')))
 
 
-def _rows(feed, filename, *columns):
-    with feed.open(filename) as file:
-        reader = csv.reader(io.TextIOWrapper(file, 'utf-8-sig', newline=''))
-        header = next(reader)
-        indexes = [header.index(column) for column in columns]
-        for row in reader:
-            yield [row[i] for i in indexes]
-
-
 def _seconds(value):
     # can be past 24:00:00 for trips that run after midnight
     if not value:
@@ -103,6 +97,7 @@ def _build(version):
             PRAGMA journal_mode=OFF;
             PRAGMA synchronous=OFF;
             CREATE TABLE meta (version TEXT);
+            CREATE TABLE network (data TEXT);
             CREATE TABLE stops (id TEXT PRIMARY KEY, name TEXT) WITHOUT ROWID;
             CREATE TABLE stop_times (
                 trip_id TEXT, seq INTEGER, stop_id TEXT, arrival INTEGER, departure INTEGER,
@@ -111,12 +106,13 @@ def _build(version):
         ''')
         conn.execute('INSERT INTO meta VALUES (?)', (version,))
         for feed in feeds:
-            conn.executemany('INSERT OR REPLACE INTO stops VALUES (?, ?)', _rows(feed, 'stops.txt', 'stop_id', 'stop_name'))
+            conn.executemany('INSERT OR REPLACE INTO stops VALUES (?, ?)', readRows(feed, 'stops.txt', 'stop_id', 'stop_name'))
             conn.executemany('INSERT OR REPLACE INTO stop_times VALUES (?, ?, ?, ?, ?)', (
                 (trip_id, int(seq), stop_id, _seconds(arrival), _seconds(departure))
                 for trip_id, seq, stop_id, arrival, departure
-                in _rows(feed, 'stop_times.txt', 'trip_id', 'stop_sequence', 'stop_id', 'arrival_time', 'departure_time')
+                in readRows(feed, 'stop_times.txt', 'trip_id', 'stop_sequence', 'stop_id', 'arrival_time', 'departure_time')
             ))
+        conn.execute('INSERT INTO network VALUES (?)', (json.dumps(buildNetwork(feeds)),))
         conn.commit()
     finally:
         conn.close()
@@ -142,8 +138,8 @@ def _current_version():
 
 def _update():
     try:
-        version = _RemoteFile(GTFS_URL).version
-        if timetableReady() and version and _current_version() == version:
+        version = f'{SCHEMA}:{_RemoteFile(GTFS_URL).version}'
+        if timetableReady() and _current_version() == version:
             os.utime(DB_PATH)
             return
         print('Downloading PTV train timetable...')
@@ -164,7 +160,8 @@ def updateTimetable():
     Update the timetable in the background if it is missing or due for a check. Returns straight away.
     """
     global _last_attempt
-    if timetableReady() and time.time() - os.path.getmtime(DB_PATH) < CHECK_INTERVAL:
+    if (timetableReady() and time.time() - os.path.getmtime(DB_PATH) < CHECK_INTERVAL
+            and _current_version().startswith(f'{SCHEMA}:')):
         return
     if not _lock.acquire(blocking=False):
         return  # already updating
@@ -193,5 +190,16 @@ def getTripStops(trip_id):
         return conn.execute(
             'SELECT seq, stop_id, arrival, departure FROM stop_times WHERE trip_id=? ORDER BY seq', (trip_id,)
         ).fetchall()
+    finally:
+        conn.close()
+
+
+def getNetwork():
+    """Returns the (stations, edges) from buildNetwork, or None if it hasn't been downloaded yet"""
+    if not timetableReady() or not _current_version().startswith(f'{SCHEMA}:'):
+        return None
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        return json.loads(conn.execute('SELECT data FROM network').fetchone()[0])
     finally:
         conn.close()
