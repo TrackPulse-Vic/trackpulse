@@ -18,6 +18,7 @@ import requests
 
 from scripts.apiKeyManager import checkKey, generateKey
 from scripts.converter import convertLogs
+from scripts.fleet import fleetChecklist, readFleet
 from scripts.liveTrip import LiveTripError, findLiveTrip
 from scripts.log import getOperator, logTrip
 from scripts.map.main import getVehiclePositions
@@ -896,6 +897,14 @@ def apiTravelMap():
     for year, yearTrips in tripsByYear.items():
         travelled[year] = travelledNetwork(network, yearTrips)
     return jsonify({'network': {'stations': network[0], 'edges': network[1]}, 'travelled': travelled})
+
+# FLEET CHECKLIST
+@app.route('/fleet')
+def fleetPage():
+    if not session.get("user"):
+        return redirect('/login')
+    logs = getLogs(user=session.get('user')['userinfo']['sub'], mode='victrain')
+    return render_template('fleet.html', checklist=fleetChecklist(readFleet(), [(log[5], log[6]) for log in logs]))
 
 # TRAIN SEARCH AND MAP PAGE
 @app.route('/map/<mode>')

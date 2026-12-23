@@ -1,0 +1,92 @@
+.fleet-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.fleet-filters button {
+    padding: 10px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background: #222;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+.fleet-filters button[aria-pressed="true"] {
+    background: #fff;
+    color: #111;
+}
+
+.fleet-group {
+    margin-bottom: 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+}
+
+.fleet-group summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 12px;
+    cursor: pointer;
+}
+
+.fleet-name {
+    flex: 1;
+    font-weight: bold;
+}
+
+.fleet-group progress {
+    width: 100%;
+    height: 8px;
+    accent-color: #fff;
+}
+
+.fleet-group > ul,
+.fleet-group > p,
+.fleet-extra {
+    margin: 0;
+    padding: 0 12px 12px;
+}
+
+.fleet-trains {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.fleet-trains li[hidden] {
+    display: none;
+}
+
+.fleet-trains a {
+    display: block;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 8px;
+    border: 1px dashed var(--border-color);
+    border-radius: 5px;
+    color: #bbb;
+    text-decoration: none;
+}
+
+.fleet-trains [data-ridden="yes"] a {
+    border: 1px solid #4caf50;
+    background: #14351a;
+    color: #fff;
+}
+
+.fleet-trains a:hover {
+    border-color: #fff;
+}
+
+.fleet-trains small {
+    display: block;
+}
