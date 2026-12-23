@@ -5,10 +5,30 @@ const back = document.getElementById('back');
 const next = document.getElementById('next');
 
 // ---- moving between cards
-const goTo = (card) => scroller.scrollTo({
-    left: card.offsetLeft,
-    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-});
+let moving = 0;
+let target = 0;
+function goTo(card) {
+    target = cards.indexOf(card);
+    cancelAnimationFrame(moving);
+    const from = scroller.scrollLeft;
+    const to = Math.min(card.offsetLeft, scroller.scrollWidth - scroller.clientWidth);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        scroller.scrollLeft = to;
+        return;
+    }
+    scroller.style.scrollSnapType = 'none'; // snapping fights with the animation
+    const start = performance.now();
+    const step = (now) => {
+        const part = Math.min(1, Math.max(0, now - start) / 350);
+        scroller.scrollLeft = from + (to - from) * (1 - (1 - part) ** 3);
+        if (part < 1) moving = requestAnimationFrame(step);
+        else {
+            moving = 0;
+            scroller.style.scrollSnapType = '';
+        }
+    };
+    moving = requestAnimationFrame(step);
+}
 cards.forEach((card) => {
     const stop = document.createElement('button');
     stop.type = 'button';
@@ -34,8 +54,39 @@ function update() {
 back.addEventListener('click', () => goTo(cards[Math.max(0, current - 1)]));
 next.addEventListener('click', () => goTo(cards[Math.min(cards.length - 1, current + 1)]));
 scroller.addEventListener('scroll', update, { passive: true });
-window.addEventListener('resize', update);
+window.addEventListener('resize', () => {
+    if (matchMedia('(pointer: coarse)').matches && !moving) scroller.scrollLeft = cards[target].offsetLeft;
+    update();
+});
 update();
+
+// one card per swipe, browsers can skip a few on a fast one
+let drag = null;
+scroller.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || !event.isPrimary || !matchMedia('(pointer: coarse)').matches) return;
+    drag = { x: event.clientX, left: scroller.scrollLeft, card: moving ? target : current, time: event.timeStamp, moved: false };
+    cancelAnimationFrame(moving);
+    moving = 0;
+});
+scroller.addEventListener('pointermove', (event) => {
+    if (!drag || !event.isPrimary) return;
+    const distance = event.clientX - drag.x;
+    if (!drag.moved && Math.abs(distance) < 8) return;
+    if (!drag.moved) scroller.setPointerCapture(event.pointerId);
+    drag.moved = true;
+    scroller.scrollLeft = drag.left - distance;
+});
+function letGo(event) {
+    if (!drag || !event.isPrimary) return;
+    const { x, card, time } = drag;
+    drag = null;
+    const distance = event.type === 'pointerup' ? event.clientX - x : 0;
+    const quick = Math.abs(distance) > 30 && Math.abs(distance) / (event.timeStamp - time) > 0.3;
+    const move = quick || Math.abs(distance) > cards[card].offsetWidth / 4 ? -Math.sign(distance) : 0;
+    goTo(cards[Math.min(cards.length - 1, Math.max(0, card + move))]);
+}
+scroller.addEventListener('pointerup', letGo);
+scroller.addEventListener('pointercancel', letGo);
 
 // ---- a photo of one of the trains they got the most
 (async () => {
