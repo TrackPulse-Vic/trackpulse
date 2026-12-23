@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'google-analytics.html' %}
+    <title>Fleet - TrackPulse</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/fleet.css') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="utf-8">
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='icons/logos/favicon.ico') }}">
+</head>
+{% macro trainList(trains, showStatus=False) %}
+<ul class="fleet-trains">
+    {% for train in trains %}
+    <li data-ridden="{{ 'yes' if train.trips else 'no' }}">
+        <a href="{{ url_for('trainPage', mode='victrain', vehicle=train.vehicle) }}" title="{{ train.number }}">
+            <span>{{ '✓ ' if train.trips }}{{ train.label }}</span>
+            <small>{% if train.trips %}{{ train.trips }} trip{{ '' if train.trips == 1 else 's' }}{% else %}Not yet{% endif %}{% if showStatus and train.status %}, {{ train.status|lower }}{% endif %}</small>
+        </a>
+    </li>
+    {% endfor %}
+</ul>
+{% endmacro %}
+{% macro fleetGroup(group) %}
+<details class="fleet-group">
+    <summary>
+        <span class="fleet-name">{{ group.type }}</span>
+        {% if group.trains %}
+        <span>{{ group.ridden }} of {{ group.trains|length }}</span>
+        <progress value="{{ group.ridden }}" max="{{ group.trains|length }}" aria-label="{{ group.type }} ridden"></progress>
+        {% endif %}
+    </summary>
+    {{ trainList(group.trains) }}
+    <p class="fleet-empty" hidden>None</p>
+    {% if group.extra %}
+    <div class="fleet-extra">
+        <h3>Also ridden</h3>
+        {{ trainList(group.extra, showStatus=True) }}
+    </div>
+    {% endif %}
+</details>
+{% endmacro %}
+<body>
+    {% include 'navbar.html' %}
+    <h1>Fleet</h1>
+    <p>You've been on {{ checklist.ridden }} of {{ checklist.total }} Victorian trains</p>
+    <div class="fleet-filters" role="group" aria-label="Show">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="yes" aria-pressed="false">Ridden</button>
+        <button type="button" data-filter="no" aria-pressed="false">Not ridden</button>
+    </div>
+
+    {% for group in checklist.main %}{{ fleetGroup(group) }}{% endfor %}
+
+    <h2>Heritage and other locos</h2>
+    <p>These don't count towards the total</p>
+    {% for group in checklist.other %}{{ fleetGroup(group) }}{% endfor %}
+
+    {% if checklist.unmatched %}
+    <details class="fleet-group">
+        <summary>Not on the list</summary>
+        <ul>
+            {% for train, trips in checklist.unmatched %}
+            <li>{{ train }}, {{ trips }} trip{{ '' if trips == 1 else 's' }}</li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+
+    <script>
+        const filterButtons = document.querySelectorAll('.fleet-filters button');
+        filterButtons.forEach((button) => button.addEventListener('click', () => {
+            const filter = button.dataset.filter;
+            filterButtons.forEach((other) => other.setAttribute('aria-pressed', other === button));
+            document.querySelectorAll('.fleet-trains li').forEach((train) => {
+                train.hidden = filter !== 'all' && train.dataset.ridden !== filter;
+            });
+            document.querySelectorAll('.fleet-extra').forEach((extra) => { extra.hidden = filter === 'no'; });
+            document.querySelectorAll('.fleet-empty').forEach((empty) => {
+                empty.hidden = Boolean(empty.previousElementSibling.querySelector('li:not([hidden])'));
+            });
+        }));
+    </script>
+</body>
+</html>
