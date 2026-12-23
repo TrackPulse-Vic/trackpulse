@@ -204,13 +204,31 @@ def get_stop_names_for_mode(mode):
 @app.before_request
 def keepLoggedIn():
     '''Renews the login once a day. Skips publicly cached files so the login cookie is never cached with them.'''
-    if request.path.startswith('/static/') or request.path == '/api/stops':
+    if request.path.startswith('/static/') or request.path in ('/api/stops', '/service-worker.js'):
         return
     today = datetime.date.today().isoformat()
     if session.get('user') and session.get('renewed') != today:
         session.permanent = True
         session['renewed'] = today
         session['user'] = {'userinfo': session['user']['userinfo']}  # older logins also kept the auth0 tokens
+
+
+@app.url_defaults
+def addStaticVersion(endpoint, values):
+    '''Puts when a file last changed in its link, so browsers don't keep using the old one after an update.'''
+    if endpoint == 'static' and 'v' not in values:
+        try:
+            values['v'] = int(os.path.getmtime(os.path.join(app.static_folder, values.get('filename', ''))))
+        except OSError:
+            pass
+
+
+# has to be served from / to work on every page
+@app.route('/service-worker.js')
+def serviceWorker():
+    response = app.send_static_file('service-worker.js')
+    response.headers['Cache-Control'] = 'no-cache'
+    return response
 
 
 @app.after_request
@@ -363,7 +381,7 @@ def dashboardPage():
         return redirect('/login')
     logs = getLogs(user=session.get('user')['userinfo']['sub'])
     dashboard_data = build_dashboard_data(logs)
-    return render_template('dashboard.html', session=session.get("user"), dashboard=dashboard_data)
+    return render_template('dashboard.html', session=session.get("user"), dashboard=dashboard_data, lineColors=lineColors)
 
 def profile_display_name(user):
     name = (user.get('name') or '').strip()
@@ -411,6 +429,7 @@ def profilePage(user_id):
         profile=user,
         display_name=profile_display_name(user),
         dashboard=profile_data,
+        lineColors=lineColors,
         is_owner=is_owner,
         message=request.args.get('message'),
     )
@@ -464,7 +483,7 @@ def statsPage():
 def logPage():
     if not session.get("user"):
         return redirect('/login')
-    mode = request.args.get('mode')
+    mode = request.args.get('mode') or 'victrain'
     message = request.args.get('message', None)
 
     automodes = ['victrain', 'victram']
@@ -515,7 +534,8 @@ def logPage():
 
     displayName = display_mode_name(mode)
     categorizedLines = lineOptions.get(mode, {})
-    return render_template('log.html', mode=mode, displayName=displayName, lineOptions=categorizedLines, stations=stations, message=message, automodes=automodes)
+    otherModes = {name: display for name, display in MODE_DISPLAY_NAMES.items() if name != 'All'}
+    return render_template('log.html', modes=otherModes, error=request.args.get('error'), mode=mode, displayName=displayName, lineOptions=categorizedLines, stations=stations, message=message, automodes=automodes)
 
 
 @app.route('/api/stops')
@@ -720,12 +740,12 @@ def submitLogPage():
             if message == MULTIPLE_MATCHES:
                 return render_template('choosevehicle.html', form=logInfo['form'], candidates=logInfo['candidates'],
                                        displayName=display_mode_name(request.form.get('mode')))
-            return redirect(url_for('logPage', mode=request.form.get('mode'), message=message))
+            return redirect(url_for('logPage', mode=request.form.get('mode'), error=message))
 
         return redirect(url_for('logPage', mode=logInfo.get('mode'), message=message))
     except Exception as e:
         print(f"Error in /log/submit: {e}")
-        return redirect(url_for('logPage', mode=request.form.get('mode'), message='Internal Server Error, please try again later.'))
+        return redirect(url_for('logPage', mode=request.form.get('mode'), error='Internal Server Error, please try again later.'))
 
 #Log delete API
 @app.route('/api/deleteLog', methods=['POST'])

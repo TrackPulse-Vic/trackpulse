@@ -213,3 +213,43 @@
     border-radius: 0 4px 4px 0;
     background: #8d8d8d;
 }
+
+@media (max-width: 768px) {
+    .stat-filters select {
+        flex: 1 1 40%;
+        min-width: 0;
+        min-height: 48px;
+        border-radius: 10px;
+    }
+
+    .stat-tile,
+    .stat-box {
+        border-radius: 12px;
+    }
+
+    .stat-tiles {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .stat-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .stat-tabs button,
+    .stat-more {
+        min-height: 46px;
+        padding: 0 6px;
+        border-radius: 10px;
+    }
+
+    .stat-more {
+        width: 100%;
+    }
+
+    /* bigger squares are easier to tap */
+    .stat-calendar {
+        grid-template-columns: repeat(54, 20px);
+        grid-template-rows: 20px repeat(7, 20px);
+    }
+}

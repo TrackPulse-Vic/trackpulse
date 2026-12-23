@@ -2,10 +2,11 @@
 <html lang="en">
     <head>
         {% include 'google-analytics.html' %}
+        {% include 'app-head.html' %}
         <title>View Logs - TrackPulse</title>
         <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
         <link rel="stylesheet" href="{{ url_for('static', filename='css/viewer.css') }}">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta charset="utf-8">
         <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='icons/logos/favicon.ico') }}">
     </head>
@@ -16,18 +17,14 @@
         {% if message %}
             <div class="box-div">{{ message }}</div>
         {% endif %}
-        <div class="box-div">
-            <form method="get" action="/view">
-                <label for="filter">Filter by mode:</label>
-                <select name="mode" id="filter">
-                {% for mode in modes %}
-                    <option value="{{ mode }}" {% if mode == request.args.get('mode', selected_mode) %}selected{% endif %}>{{ display_mode_name(mode) }}</option>
-                {% endfor %}
-                </select>
-                <button type="submit">Apply Filter</button>
-            </form>
-            </div>
-        </div>
+        <form method="get" action="/view" class="log-tools">
+            <select name="mode" id="filter" aria-label="Mode" onchange="this.form.submit()">
+            {% for mode in modes %}
+                <option value="{{ mode }}" {% if mode == request.args.get('mode', selected_mode) %}selected{% endif %}>{{ display_mode_name(mode) }}</option>
+            {% endfor %}
+            </select>
+            <noscript><button type="submit">Apply Filter</button></noscript>
+        </form>
         <div class="button-list" style="padding-bottom: 10px;"><a href='/view?table=true'>View as table</a></div>
         {% for log in logs %}
             <a href="/log/{{log[0]}}">
@@ -56,7 +53,7 @@
             const creditEl = container ? container.querySelector('.photo-credit') : null;
 
             try {
-                const response = await fetch(`http://victorianrailphotos.com/api/photos/${vehicle}?set=true`);
+                const response = await fetch(`https://victorianrailphotos.com/api/photos/${vehicle}?set=true`);
                 const data = await response.json();
 
                 for (const carriage of (data.carriages || [])) {

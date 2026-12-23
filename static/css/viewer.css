@@ -116,7 +116,7 @@ a {
     margin: 0 0 8px 0;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
     .log-entry {
         width: 100%;
         max-width: none;
@@ -129,6 +129,10 @@ a {
     .log-single {
         display: block;
         width: 100%;
+        padding: 16px;
+        border-color: #383838;
+        border-left: 6px solid var(--accent-color);
+        border-radius: 12px;
     }
     .log-single .train-image {
         display: block;
@@ -145,6 +149,12 @@ a {
 
 table tr:nth-child(even) {
     background-color: #2a2a2a;
+}
+
+@media (min-width: 769px) {
+    table.trip-cards tbody tr:nth-child(n) {
+        background-color: var(--line, #000000);
+    }
 }
 
 .log-entry::before {
@@ -165,17 +175,144 @@ table tr:nth-child(even) {
 }
 
 button.edit-log {
-    padding: 6px 12px;
+    padding: 10px 18px;
     background-color: #444;
     border: none;
     border-radius: 4px;
     color: #fff;
     cursor: pointer;
-    font-size: 12px;
+    font: inherit;
     transition: background-color 0.3s;
 }
 
 button.edit-log:hover {
     background-color: #666;
     transition: background-color 0.3s;
+}
+
+.log-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.log-tools select,
+.log-tools input[type="search"] {
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: #222;
+    color: #fff;
+    font: inherit;
+}
+
+.log-tools input[type="search"] {
+    flex: 1 1 200px;
+    max-width: 420px;
+    min-width: 0;
+}
+
+tr[hidden] {
+    display: none;
+}
+
+.log-buttons {
+    padding-bottom: 10px;
+}
+
+.log-single .display-route {
+    margin: 0 0 10px;
+    font-size: 1.4rem;
+    text-align: left;
+}
+
+.log-edit-form {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: 12px;
+}
+
+.log-edit-form input {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: #2e2e2e;
+    color: #fff;
+    font: inherit;
+}
+
+.edit-actions {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 8px;
+}
+
+@media (max-width: 768px) {
+    .trip-cards tr {
+        content-visibility: auto; /* keeps a few thousand trips smooth to scroll */
+        contain-intrinsic-size: auto 78px;
+    }
+
+    .log-tools select,
+    .log-tools input[type="search"] {
+        flex: 1 1 100%;
+        max-width: none;
+        min-height: 48px;
+        border-radius: 10px;
+    }
+
+    a > .log-entry {
+        border-color: #383838;
+        border-radius: 12px;
+        box-shadow: none;
+        animation: none;
+        opacity: 1;
+    }
+
+    a > .log-entry p {
+        margin: 6px 0;
+        padding-right: 40px;
+    }
+
+    button.edit-log {
+        min-height: 48px;
+        border-radius: 10px;
+        font-weight: bold;
+    }
+
+    .log-single > button.edit-log,
+    .edit-actions button.edit-log {
+        width: 100%;
+        margin-top: 10px;
+    }
+
+    button.save-edit {
+        background: #fff;
+        color: #111;
+    }
+
+    button.delete-log {
+        background: #5c1a1a;
+    }
+}
+
+@media (max-width: 768px) {
+    .log-buttons {
+        gap: 8px;
+    }
+
+    .log-buttons a {
+        flex: 1 1 0;
+        padding: 0 4px;
+        font-size: 14px;
+    }
 }

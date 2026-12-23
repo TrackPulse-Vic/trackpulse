@@ -1,5 +1,6 @@
 /* Light and dark theme variables */
 :root {
+    color-scheme: dark; /* dark date pickers, dropdowns and scrollbars */
     --background-color: #000000;
     --text-color: #ffffff;
     --primary-color: #1e1e1e;
@@ -169,22 +170,191 @@ tr:nth-child(even) {
     
 }
 
-/* Mobile Style */
-@media (max-width: 600px) {
+pre {
+    overflow-x: auto;
+}
+
+code {
+    overflow-wrap: anywhere;
+}
+
+/* Mobile Style, the same width that swaps the navbar for tabs */
+@media (max-width: 768px) {
+    html {
+        -webkit-text-size-adjust: 100%;
+        -webkit-tap-highlight-color: transparent;
+    }
+    body {
+        margin-left: 12px;
+        margin-right: 12px;
+    }
+    a, button, input, select, summary, label {
+        touch-action: manipulation;
+    }
     h1 {
         text-align: center;
         margin-bottom: 15px;
         margin-top: 15px;
+        font-size: 1.6rem;
+        overflow-wrap: anywhere;
     }
     .box-div {
-        width: 90vw !important;
+        width: 100% !important;
+        box-sizing: border-box;
+        padding: 14px;
+        border-radius: 12px;
     }
-    .log-entry input, .log-entry select, .log-entry textarea {
-        width: 95%;
+    .box-div h2:first-child {
+        margin-top: 0;
+    }
+    /* anything smaller than 16px makes iphones zoom in when you tap it */
+    input, select, textarea {
+        font-size: 16px !important;
+    }
+    .log-entry input:not([type="radio"]), .log-entry select, .log-entry textarea,
+    .box-div input:not([type="radio"]), .box-div select, .box-div textarea, .box-div button {
+        width: 100%;
+        min-height: 48px;
+        box-sizing: border-box;
+        margin-bottom: 0;
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-family: inherit;
+    }
+    .box-div button, .log-entry input[type="submit"] {
+        font-size: 16px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    .log-entry label {
+        display: block;
+        width: auto;
+        margin: 14px 0 6px;
+    }
+    .log-entry br {
+        display: none;
+    }
+    .log-entry > label:first-child {
+        margin-top: 0;
+    }
+    .log-entry .live-lookup {
+        margin-top: 14px;
+    }
+    .log-entry .live-lookup p {
+        margin: 8px 0 0;
+    }
+    .log-entry input[type="submit"] {
+        margin-top: 18px;
+        background: #fff;
+        color: #111;
+    }
+    .log-entry input[type="submit"]:disabled {
+        opacity: .5;
     }
     .button-list a {
         flex: 1 1 calc(50% - 20px); /* Two buttons per row */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 46px;
+        box-sizing: border-box;
+        border-radius: 10px;
+        font-size: 16px;
         text-align: center;
+    }
+    .button-list a:active, .box-div button:active, .log-entry input[type="submit"]:active {
+        opacity: .7;
+    }
+
+    /* tables of trips turn into cards */
+    .trip-cards, .trip-cards tbody {
+        display: block;
+        min-width: 0;
+        margin-top: 0;
+        border: 0;
+    }
+    .trip-cards thead, .trip-cards .trip-head {
+        display: none;
+    }
+    table.trip-cards tr:nth-child(n) {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+        margin-bottom: 8px;
+        padding: 12px 14px;
+        border: 1px solid #383838;
+        border-left: 6px solid var(--line, #929598);
+        border-radius: 12px;
+        background: #1e1e1e;
+    }
+    table.trip-cards tr:nth-child(n):active {
+        background: #333;
+    }
+    table.trip-cards tr:nth-child(n)[hidden], table.trip-cards tr.trip-head:nth-child(n), .trip-cards td:empty, .trip-cards .trip-skip {
+        display: none;
+    }
+    .trip-cards tr::after { /* starts a new row after the stations */
+        content: '';
+        flex-basis: 100%;
+        order: 2;
+    }
+    .trip-cards td {
+        order: 3;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        color: #bbb;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+    .trip-cards .trip-start, .trip-cards .trip-end {
+        order: 1;
+        color: #fff;
+        font-size: 17px;
+        font-weight: bold;
+    }
+    .trip-cards .trip-end::before {
+        content: 'to ';
+        color: #bbb;
+        font-weight: normal;
+    }
+    .trip-cards .trip-end-time::before {
+        content: 'to ';
+    }
+    .trip-cards .trip-note {
+        order: 4;
+        flex-basis: 100%;
+        font-style: italic;
+    }
+    .trip-cards a {
+        text-decoration: none !important;
+    }
+    .trip-cards .trip-id { /* only there to open the trip */
+        order: 5;
+        width: 0;
+        height: 0;
+        overflow: visible;
+        font-size: 0;
+    }
+    /* the whole card opens the trip */
+    .trip-cards .trip-open::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+    }
+}
+
+@media (min-width: 769px) {
+    .phone-only {
+        display: none !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .computer-only {
+        display: none !important;
     }
 }
 

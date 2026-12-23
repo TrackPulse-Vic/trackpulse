@@ -2,26 +2,15 @@
 <html lang="en">
 <head>
     {% include 'google-analytics.html' %}
+    {% include 'app-head.html' %}
     <title>TrackPulse Dashboard</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="apple-touch-icon" sizes="57x57" href="{{ url_for('static', filename='icons/logos/apple-icon-57x57.png') }}">
-    <link rel="apple-touch-icon" sizes="60x60" href="{{ url_for('static', filename='icons/logos/apple-icon-60x60.png') }}">
-    <link rel="apple-touch-icon" sizes="72x72" href="{{ url_for('static', filename='icons/logos/apple-icon-72x72.png') }}">
-    <link rel="apple-touch-icon" sizes="76x76" href="{{ url_for('static', filename='icons/logos/apple-icon-76x76.png') }}">
-    <link rel="apple-touch-icon" sizes="114x114" href="{{ url_for('static', filename='icons/logos/apple-icon-114x114.png') }}">
-    <link rel="apple-touch-icon" sizes="120x120" href="{{ url_for('static', filename='icons/logos/apple-icon-120x120.png') }}">
-    <link rel="apple-touch-icon" sizes="144x144" href="{{ url_for('static', filename='icons/logos/apple-icon-144x144.png') }}">
-    <link rel="apple-touch-icon" sizes="152x152" href="{{ url_for('static', filename='icons/logos/apple-icon-152x152.png') }}">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/logos/apple-icon-180x180.png') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='icons/logos/android-icon-192x192.png') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/logos/favicon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='icons/logos/favicon-16x16.png') }}">
-    <link rel="manifest" href="{{ url_for('static', filename='icons/logos/manifest.json') }}">
     <meta name="msapplication-TileImage" content="{{ url_for('static', filename='icons/logos/ms-icon-144x144.png') }}">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         .dashboard-box {
@@ -90,13 +79,65 @@
         }
 
         .recent-table {
-            min-width: 900px;
             width: 100%;
             margin-top: 10px;
         }
         .recent-table a {
             color:inherit;
             text-decoration:underline;
+        }
+
+        @media (min-width: 769px) {
+            .recent-table {
+                min-width: 900px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .metric-card {
+                min-width: 0;
+                border-radius: 10px;
+                overflow-wrap: anywhere;
+            }
+
+            .button-list {
+                gap: 8px;
+            }
+
+            .button-list a {
+                flex: 1 1 30%;
+            }
+
+            .button-list + h3 {
+                margin-top: 16px;
+            }
+
+            .dashboard-box h3 {
+                margin-bottom: 8px;
+            }
+
+            #charts {
+                padding: 14px 0 0;
+                border: 0;
+                background: none;
+            }
+
+            .chart-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .chart-panel {
+                margin-bottom: 0;
+            }
+
+            .chart-container canvas {
+                height: 240px !important;
+            }
         }
     </style>
 </head>
@@ -205,8 +246,8 @@
     <div class="box-div dashboard-box">
         <h2>Recent trips</h2>
         <div class="recent-scroll">
-            <table class="recent-table">
-                <tr>
+            <table class="recent-table trip-cards">
+                <tr class="trip-head">
                     <th>Date</th>
                     <th>Mode</th>
                     <th>Operator</th>
@@ -217,15 +258,15 @@
                     <th>Notes</th>
                 </tr>
                 {% for log in dashboard.recent_logs %}
-                <tr>
-                    <td><a href="/log/{{ log.id }}">{{ log.date }}</a></td>
-                    <td>{{ log.mode_display or 'Unknown' }}</td>
-                    <td>{{ log.operator or 'Unknown' }}</td>
+                <tr{% if lineColors.get(log.mode, {}).get(log.route) %} style="--line: {{ lineColors[log.mode][log.route] }}"{% endif %}>
+                    <td><a class="trip-open" href="/log/{{ log.id }}">{{ log.date }}</a></td>
+                    <td class="trip-skip">{{ log.mode_display or 'Unknown' }}</td>
+                    <td class="trip-skip">{{ log.operator or 'Unknown' }}</td>
                     <td>{{ log.route or 'Unassigned' }}</td>
-                    <td>{{ log.start or 'Unknown' }}</td>
-                    <td>{{ log.end or 'Unknown' }}</td>
+                    <td class="trip-start">{{ log.start or 'Unknown' }}</td>
+                    <td class="trip-end">{{ log.end or 'Unknown' }}</td>
                     <td>{{ log.type or '' }} {{ log.number or 'Unknown' }}</td>
-                    <td>{{ log.notes or '' }}</td>
+                    <td class="trip-note">{{ log.notes or '' }}</td>
                 </tr>
                 {% else %}
                 <tr>
@@ -243,39 +284,21 @@
 
         let dashboardCharts = [];
 
-        function getThemeMode() {
-            return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-
-        function getChartTheme() {
-            return getThemeMode() === 'dark' ? {
-                line: '#3492eb',
-                rail: '#224e8e',
-                bus: '#ff8200',
-                ferry: '#5ab031',
-                warm: '#fb7185',
-                text: '#f3f4f6',
-                mutedText: '#cbd5e1',
-                grid: 'rgba(255, 255, 255, 0.08)',
-                tooltipBackground: '#111827',
-                tooltipBorder: 'rgba(255, 255, 255, 0.12)',
-                monthlyFill: 'rgba(147, 197, 253, 0.22)',
-                defaultBarFill: 'rgba(255, 255, 255, 0.15)'
-            } : {
-                line: '#1d4ed8',
-                rail: '#0f766e',
-                bus: '#b45309',
-                ferry: '#7c3aed',
-                warm: '#be123c',
-                text: '#111827',
-                mutedText: '#374151',
-                grid: 'rgba(17, 24, 39, 0.08)',
-                tooltipBackground: '#ffffff',
-                tooltipBorder: 'rgba(17, 24, 39, 0.12)',
-                monthlyFill: 'rgba(29, 78, 216, 0.18)',
-                defaultBarFill: 'rgba(17, 24, 39, 0.12)'
-            };
-        }
+        // the site is always dark
+        const chartTheme = {
+            line: '#3492eb',
+            rail: '#224e8e',
+            bus: '#ff8200',
+            ferry: '#5ab031',
+            warm: '#fb7185',
+            text: '#f3f4f6',
+            mutedText: '#cbd5e1',
+            grid: 'rgba(255, 255, 255, 0.08)',
+            tooltipBackground: '#111827',
+            tooltipBorder: 'rgba(255, 255, 255, 0.12)',
+            monthlyFill: 'rgba(147, 197, 253, 0.22)',
+            defaultBarFill: 'rgba(255, 255, 255, 0.15)'
+        };
 
         function destroyCharts() {
             dashboardCharts.forEach(chart => chart.destroy());
@@ -284,7 +307,7 @@
 
         function makeChart(canvasId, type, labels, values, options = {}) {
             const ctx = document.getElementById(canvasId).getContext('2d');
-            const theme = getChartTheme();
+            const theme = chartTheme;
             return new Chart(ctx, {
                 type,
                 data: {
@@ -335,7 +358,7 @@
 
         function renderDashboardCharts() {
             destroyCharts();
-            const theme = getChartTheme();
+            const theme = chartTheme;
 
             dashboardCharts.push(makeChart('monthlyChart', 'line', dashboardData.monthly.labels, dashboardData.monthly.values, {
                 label: 'Trips',
@@ -386,15 +409,6 @@
         }
 
         window.addEventListener('load', renderDashboardCharts, { once: true });
-
-        const themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
-        const themeChangeHandler = () => renderDashboardCharts();
-
-        if (typeof themeQuery.addEventListener === 'function') {
-            themeQuery.addEventListener('change', themeChangeHandler);
-        } else if (typeof themeQuery.addListener === 'function') {
-            themeQuery.addListener(themeChangeHandler);
-        }
     </script>
 </body>
 </html>

@@ -37,3 +37,24 @@ h2 {
 .login-button:active {
     background-color: #004085;
 }
+
+.box-div img {
+    max-width: 100%;
+    height: auto;
+}
+
+@media (max-width: 768px) {
+    h1 {
+        font-size: 2.2rem;
+    }
+
+    h2 {
+        font-size: 1.2rem;
+    }
+
+    .login-button {
+        padding: 16px;
+        border-radius: 10px;
+        font-weight: bold;
+    }
+}

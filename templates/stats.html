@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
     {% include 'google-analytics.html' %}
+    {% include 'app-head.html' %}
     <title>Stats - TrackPulse</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stats.css') }}">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta charset="utf-8">
     <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
 </head>
@@ -137,6 +138,10 @@
 
     <script>
         const filters = document.querySelector('.stat-filters');
+        // start this year's calendar at the latest trip, not January
+        const calendar = document.querySelector('.stat-calendar-scroll');
+        const latest = calendar && [...calendar.querySelectorAll('a')].pop();
+        if (latest) calendar.scrollLeft = latest.offsetLeft - calendar.offsetLeft - calendar.clientWidth + 60;
         filters.addEventListener('change', () => filters.requestSubmit());
 
         document.querySelectorAll('.stat-tabs button').forEach((button) => {

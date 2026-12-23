@@ -2,10 +2,11 @@
 <html lang="en">
     <head>
         {% include 'google-analytics.html' %}
+        {% include 'app-head.html' %}
         <title>View Logs - TrackPulse</title>
         <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
         <link rel="stylesheet" href="{{ url_for('static', filename='css/viewer.css') }}">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta charset="utf-8">
         <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='icons/logos/favicon.ico') }}">
         <style>
@@ -22,23 +23,22 @@
         {% if message %}
             <div class="box-div">{{ message }}</div>
         {% endif %}
-        <div class="box-div">
-            <form method="get" action="/view">
-                <label for="filter">Filter by mode:</label>
-                <select name="mode" id="filter">
-                {% for mode in modes %}
-                    <option value="{{ mode }}" {% if mode == request.args.get('mode', selected_mode) %}selected{% endif %}>{{ display_mode_name(mode) }}</option>
-                {% endfor %}
-                </select>
-                <input type="hidden" name="table" value="true">
-                <button type="submit">Apply Filter</button>
-                <p>Click on a value in the table to filter by it.<br>Click on the ID to delete/edit it.</p>
-            </form>
-            </div>
-        </div>
-        <div class="button-list" style="padding-bottom: 10px;"><a href='/view?table=false'>View as list</a><a href='/view?table=true'>Clear Filters</a><a href='/api/logs.csv?mode={{ request.args.get('mode', '') }}'>Download CSV</a></div>
+        <form method="get" action="/view" class="log-tools">
+            <select name="mode" id="filter" aria-label="Mode">
+            {% for mode in modes %}
+                <option value="{{ mode }}" {% if mode == request.args.get('mode', selected_mode) %}selected{% endif %}>{{ display_mode_name(mode) }}</option>
+            {% endfor %}
+            </select>
+            <input type="hidden" name="table" value="true">
+            <noscript><button type="submit">Apply Filter</button></noscript>
+            <input type="search" id="search" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search">
+        </form>
+        <p class="computer-only">Click on a value in the table to filter by it.<br>Click on the ID to delete/edit it.</p>
+        <p class="phone-only">Tap a trip to edit or delete it.</p>
+        <div class="button-list log-buttons"><a href='/view?table=false'>View as list</a><a href='/view?table=true'>Clear Filters</a><a href='/api/logs.csv?mode={{ request.args.get('mode', '') }}'>Download CSV</a></div>
+        <p id="log-count" role="status">{{ logs|length }} trip{{ '' if logs|length == 1 else 's' }}</p>
         <div class="table-container">
-        <table>
+        <table class="trip-cards">
             <thead>
             <tr>
                 <th>ID</th>
@@ -56,24 +56,46 @@
             </thead>
             <tbody>
             {% for log in logs %}
-            <tr style="background-color: {{ lineColors.get(log[2], {}).get(log[7], '#000000') }};">
-                <td data-sort="{{ log[0] }}"><a href="/log/{{ log[0] }}">{{ log[0] }}</a></td>
+            <tr{% if lineColors.get(log[2], {}).get(log[7]) %} style="--line: {{ lineColors[log[2]][log[7]] }}"{% endif %}>
+                <td class="trip-id" data-sort="{{ log[0] }}"><a class="trip-open" aria-label="Trip {{ log[0] }}" href="/log/{{ log[0] }}">{{ log[0] }}</a></td>
                 <td data-sort="{{ log[3] }}"><a href="/view?date={{ log[3] }}&table=true">{{ log[3] }}</a></td>
-                <td data-sort="{{ log[8] }}"><a href="/view?start={{ log[8] }}&table=true">{{ log[8] }}</a></td>
-                <td data-sort="{{ log[9] }}"><a href="/view?end={{ log[9] }}&table=true">{{ log[9] }}</a></td>
+                <td class="trip-start" data-sort="{{ log[8] }}"><a href="/view?start={{ log[8] }}&table=true">{{ log[8] }}</a></td>
+                <td class="trip-end" data-sort="{{ log[9] }}"><a href="/view?end={{ log[9] }}&table=true">{{ log[9] }}</a></td>
                 <td data-sort="{{ (log[12] or '')|replace(':', '') }}">{{ log[12] or '' }}</td>
-                <td data-sort="{{ (log[13] or '')|replace(':', '') }}">{{ log[13] or '' }}</td>
+                <td{% if log[12] %} class="trip-end-time"{% endif %} data-sort="{{ (log[13] or '')|replace(':', '') }}">{{ log[13] or '' }}</td>
                 <td data-sort="{{ log[7] }}"><a href="/view?line={{ log[7] }}&table=true">{{ log[7] }}</a></td>
                 <td data-sort="{{ log[6] }}"><a href="/view?vehicle={{ log[6] }}&table=true">{{ log[6] }}</a></td>
                 <td data-sort="{{ log[5] }}"><a href="/view?number={{ log[5] }}&table=true">{{ log[5] }}</a></td>
-                <td data-sort="{{ log[4] }}"><a href="#">{{ log[4] }}</a></td>
-                <td data-sort="{{ log[10] }}"><a href="/log/{{log[0]}}">{{ log[10] }}</a></td>
+                <td class="trip-skip" data-sort="{{ log[4] or '' }}">{{ log[4] or '' }}</td>
+                <td class="trip-note" data-sort="{{ log[10] or '' }}">{% if log[10] %}<a href="/log/{{log[0]}}">{{ log[10] }}</a>{% endif %}</td>
             </tr>
             {% endfor %}
             </tbody>
         </table>
         </div>
         <script>
+        document.getElementById('filter').addEventListener('change', (event) => event.target.form.submit());
+
+        (() => {
+            const search = document.getElementById('search');
+            const count = document.getElementById('log-count');
+            const rows = [...document.querySelectorAll('.trip-cards tbody tr')].map((row) => ({
+                row, text: [...row.cells].map((cell) => cell.textContent).join(' ').toLowerCase()
+            }));
+            const update = () => {
+                const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+                let shown = 0;
+                rows.forEach(({ row, text }) => {
+                    row.hidden = !words.every((word) => text.includes(word));
+                    shown += !row.hidden;
+                });
+                count.textContent = `${shown} trip${shown === 1 ? '' : 's'}`;
+            };
+            search.addEventListener('input', update);
+            search.form.addEventListener('submit', (event) => { event.preventDefault(); search.blur(); });
+            window.addEventListener('pageshow', update);
+        })();
+
         document.addEventListener('DOMContentLoaded', function () {
             const table = document.querySelector('.table-container table');
             if (!table) return;

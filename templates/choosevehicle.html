@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
     {% include 'google-analytics.html' %}
+    {% include 'app-head.html' %}
     <title>Choose vehicle - TrackPulse</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
     <style>
         .candidate-list label {
@@ -17,8 +18,10 @@
             cursor: pointer;
         }
         .candidate-list input[type="radio"] {
-            width: auto;
-            margin-right: 8px;
+            width: 20px;
+            height: 20px;
+            margin: 0 8px 0 0;
+            vertical-align: middle;
         }
     </style>
 </head>
@@ -44,7 +47,7 @@
             <input type="submit" value="Log Trip">
         </form>
         <div class="button-list">
-            <a href="{{ url_for('logPage', mode=form.get('mode')) }}">Cancel</a>
+            <a href="{{ url_for('logPage', mode=form.get('mode'), restore=1) }}">Cancel</a>
         </div>
     </div>
 </body>

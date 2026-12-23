@@ -2,10 +2,11 @@
 <html lang="en">
     <head>
         {% include 'google-analytics.html' %}
+        {% include 'app-head.html' %}
         <title>{{ log[0][8] }} to {{ log[0][9] }} - TrackPulse</title>
         <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
         <link rel="stylesheet" href="{{ url_for('static', filename='css/viewer.css') }}">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta charset="utf-8">
         <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='icons/logos/favicon.ico') }}">
     </head>
@@ -16,24 +17,25 @@
             <div class="log-single" style="--accent-color: {{ lineColors.get(thing[2], {}).get(thing[7], '#929598') }};">
                 <!-- <img class="train-image" data-vehicle="{{ thing[5] }}" src="" alt="loading photo..."> -->
                 <div class="log-display">
-                    <p class="display-route">{{ thing[8] }} to {{ thing[9] }} | {{ thing[3] }}</p>
+                    <h1 class="display-route">{{ thing[8] }} to {{ thing[9] }}</h1>
+                    <p class="display-date">{{ thing[3] }}</p>
                     {% if thing[12] or thing[13] %}<p class="display-times">Time: {{ thing[12] or '?' }} to {{ thing[13] or '?' }}</p>{% endif %}
                     <p class="display-line">Line: {{ thing[7] }}</p>
                     <p class="display-vehicle">Vehicle: {{ thing[6] }}</p>
                     <p class="display-number">Number: {{ thing[5] }}</p>
-                    <p class="note">{{ thing[10] }}</p>
+                    {% if thing[10] %}<p class="note">{{ thing[10] }}</p>{% endif %}
                 </div>
 
                 <div class="log-edit-form" style="display:none;">
                     <label>Origin: <input name="origin" class="edit-origin" value="{{ thing[8] }}"></label>
                     <label>Destination: <input name="destination" class="edit-destination" value="{{ thing[9] }}"></label>
-                    <label>Date/Time: <input name="datetime" class="edit-datetime" value="{{ thing[3] }}"></label>
+                    <label>Date: <input type="date" name="datetime" class="edit-datetime" value="{{ thing[3] }}" required></label>
                     <label>Start time: <input type="time" name="start_time" class="edit-start-time" value="{{ thing[12] or '' }}"></label>
                     <label>End time: <input type="time" name="end_time" class="edit-end-time" value="{{ thing[13] or '' }}"></label>
                     <label>Line: <input name="line" class="edit-line" value="{{ thing[7] }}"></label>
                     <label>Vehicle: <input name="vehicle" class="edit-vehicle" value="{{ thing[6] }}"></label>
                     <label>Number: <input name="number" class="edit-number" value="{{ thing[5] }}"></label>
-                    <label>Note: <input name="note" class="edit-note" value="{{ thing[10] }}"></label>
+                    <label>Note: <input name="note" class="edit-note" value="{{ thing[10] or '' }}"></label>
                     <div class="edit-actions">
                         <button class="edit-log save-edit">Save</button>
                         <button class="edit-log cancel-edit" type="button">Cancel</button>
@@ -71,6 +73,7 @@
                 });
 
                 saveBtn.addEventListener('click', async () => {
+                    if (!container.querySelector('.edit-datetime').reportValidity()) return;
                     const payload = {
                         id: id,
                         origin: container.querySelector('.edit-origin').value,
@@ -109,7 +112,7 @@
             if (!vehicle) return;
 
             try {
-                const response = await fetch(`http://victorianrailphotos.com/api/photos/${vehicle}?set=true`);
+                const response = await fetch(`https://victorianrailphotos.com/api/photos/${vehicle}?set=true`);
                 const data = await response.json();
 
                 for (const carriage of (data.carriages || [])) {

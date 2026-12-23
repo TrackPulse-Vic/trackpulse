@@ -1,8 +1,8 @@
 <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/navbar.css') }}">
 <script defer src="https://kit.fontawesome.com/19da31ded3.js" crossorigin="anonymous"></script>
-<nav class="navbar">
+<nav class="navbar" aria-label="Main">
   <ul>
-    <li class="logo"><img src='{{url_for("static", filename="icons/logos/android-icon-144x144.png")}}' class="logo", alt="Logo"></li>
+    <li class="logo"><img src='{{url_for("static", filename="icons/logos/android-icon-144x144.png")}}' class="logo" alt="Logo"></li>
       <li><a href="{{ url_for('mainPage') }}?src=nav"><i class="fa-solid fa-house"></i>  Home</a></li>
       <li><a href="{{ url_for('dashboardPage') }}"><i class="fa-solid fa-gauge-high"></i>  Dashboard</a></li>
       <li><a href="{{ url_for('statsPage') }}"><i class="fa-solid fa-chart-simple"></i> Statistics</a></li>
@@ -14,4 +14,35 @@
       <li><a href="{{ url_for('logout') }}"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</a></li>
   </ul>
 </nav>
- 
+{% macro icon(path) %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ path }}"/></svg>{% endmacro %}
+{% set tab = request.endpoint %}
+{# phones get this instead of the links above #}
+<nav class="tab-bar" aria-label="Main">
+  <a href="{{ url_for('dashboardPage') }}" {% if tab == 'dashboardPage' %}aria-current="page"{% endif %}>{{ icon('M3 11 12 4l9 7M5 10v10h5v-6h4v6h5V10') }}Home</a>
+  <a href="{{ url_for('viewLogPage', table='true') }}" {% if tab in ('viewLogPage', 'singleLogPage') %}aria-current="page"{% endif %}>{{ icon('M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01') }}Logs</a>
+  <a href="{{ url_for('logPage', mode='victrain') }}" class="tab-log" {% if tab == 'logPage' %}aria-current="page"{% endif %}><span>{{ icon('M12 5v14M5 12h14') }}</span>Log trip</a>
+  <a href="{{ url_for('travelMapPage') }}" {% if tab == 'travelMapPage' %}aria-current="page"{% endif %}>{{ icon('m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14') }}Map</a>
+  <button type="button" id="more-button" aria-haspopup="dialog" {% if tab in ('statsPage', 'fleetPage', 'profilePage', 'convertPage', 'trainPage') %}aria-current="true"{% endif %}>{{ icon('M5 12h.01M12 12h.01M19 12h.01') }}More</button>
+</nav>
+<dialog id="more-menu" aria-label="More">
+  <a href="{{ url_for('statsPage') }}">{{ icon('M5 20v-8M12 20V4M19 20v-5') }}Stats</a>
+  <a href="{{ url_for('fleetPage') }}">{{ icon('M6 4h12v12H6zM6 10h12M9 13h.01M15 13h.01M8 16l-2 4M16 16l2 4') }}Fleet</a>
+  <a href="{{ url_for('ownProfilePage') }}">{{ icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6') }}Profile</a>
+  <a href="{{ url_for('convertPage') }}">{{ icon('M12 3v12M7 10l5 5 5-5M4 20h16') }}Import/Export</a>
+  <a href="{{ url_for('mainPage') }}?src=nav">{{ icon('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01') }}About</a>
+  <a href="{{ url_for('logout') }}">{{ icon('M9 4H4v16h5M15 8l4 4-4 4M19 12H9') }}Log out</a>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<script>
+  (() => {
+    const menu = document.getElementById('more-menu');
+    document.getElementById('more-button').addEventListener('click', () => menu.showModal());
+    menu.addEventListener('click', (event) => { if (event.target === menu) menu.close(); });
+    window.addEventListener('pageshow', () => { if (menu.open) menu.close(); });
+    // log trip opens whatever you logged last
+    try {
+      const mode = localStorage.getItem('lastMode');
+      if (mode) document.querySelector('.tab-log').href = `{{ url_for('logPage') }}?mode=${encodeURIComponent(mode)}`;
+    } catch (error) { /* storage is turned off */ }
+  })();
+</script>

@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
     {% include 'google-analytics.html' %}
+    {% include 'app-head.html' %}
     <title>{{ display_name }} - TrackPulse</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta charset="utf-8">
     <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
     <style>
@@ -35,6 +36,19 @@
         .recent-table a { color: inherit; text-decoration: underline; }
         .privacy-status { margin-top: 0; }
         .share-link { width: 100%; box-sizing: border-box; }
+
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .metric-card {
+                min-width: 0;
+                border-radius: 10px;
+                overflow-wrap: anywhere;
+            }
+        }
     </style>
 </head>
 <body>
@@ -107,8 +121,8 @@
     <div class="box-div">
         <h2>Recent trips</h2>
         <div class="recent-scroll">
-            <table class="recent-table">
-                <tr>
+            <table class="recent-table trip-cards">
+                <tr class="trip-head">
                     <th>Date</th>
                     <th>Mode</th>
                     <th>Line</th>
@@ -117,13 +131,13 @@
                     <th>To</th>
                 </tr>
                 {% for trip in dashboard.recent_logs %}
-                <tr>
-                    <td>{% if is_owner %}<a href="{{ url_for('singleLogPage', id=trip.id) }}">{{ trip.date }}</a>{% else %}{{ trip.date }}{% endif %}</td>
-                    <td>{{ trip.mode_display }}</td>
+                <tr{% if lineColors.get(trip.mode, {}).get(trip.route) %} style="--line: {{ lineColors[trip.mode][trip.route] }}"{% endif %}>
+                    <td>{% if is_owner %}<a class="trip-open" href="{{ url_for('singleLogPage', id=trip.id) }}">{{ trip.date }}</a>{% else %}{{ trip.date }}{% endif %}</td>
+                    <td class="trip-skip">{{ trip.mode_display }}</td>
                     <td>{{ trip.route }}</td>
                     <td>{{ trip.type }} {{ trip.number }}</td>
-                    <td>{{ trip.start }}</td>
-                    <td>{{ trip.end }}</td>
+                    <td class="trip-start">{{ trip.start }}</td>
+                    <td class="trip-end">{{ trip.end }}</td>
                 </tr>
                 {% endfor %}
             </table>

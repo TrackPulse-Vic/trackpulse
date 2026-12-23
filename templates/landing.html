@@ -2,29 +2,17 @@
 <html lang="en">
 <head>
     {% include 'google-analytics.html' %}
+    {% include 'app-head.html' %}
     <title>Welcome to TrackPulse</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
     <script defer src="https://kit.fontawesome.com/19da31ded3.js" crossorigin="anonymous"></script>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="apple-touch-icon" sizes="57x57" href="{{ url_for('static', filename='icons/logos/apple-icon-57x57.png') }}">
-    <link rel="apple-touch-icon" sizes="60x60" href="{{ url_for('static', filename='icons/logos/apple-icon-60x60.png') }}">
-    <link rel="apple-touch-icon" sizes="72x72" href="{{ url_for('static', filename='icons/logos/apple-icon-72x72.png') }}">
-    <link rel="apple-touch-icon" sizes="76x76" href="{{ url_for('static', filename='icons/logos/apple-icon-76x76.png') }}">
-    <link rel="apple-touch-icon" sizes="114x114" href="{{ url_for('static', filename='icons/logos/apple-icon-114x114.png') }}">
-    <link rel="apple-touch-icon" sizes="120x120" href="{{ url_for('static', filename='icons/logos/apple-icon-120x120.png') }}">
-    <link rel="apple-touch-icon" sizes="144x144" href="{{ url_for('static', filename='icons/logos/apple-icon-144x144.png') }}">
-    <link rel="apple-touch-icon" sizes="152x152" href="{{ url_for('static', filename='icons/logos/apple-icon-152x152.png') }}">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/logos/apple-icon-180x180.png') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <link rel="icon" type="image/png" sizes="192x192"  href="{{ url_for('static', filename='icons/logos/android-icon-192x192.png') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/logos/favicon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='icons/logos/favicon-16x16.png') }}">
-    <link rel="manifest" href="{{ url_for('static', filename='icons/logos/manifest.json') }}">
     <meta name="msapplication-TileImage" content="{{ url_for('static', filename='icons/logos/ms-icon-144x144.png') }}">
-    <!-- apple shitty stuff -->
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <!-- Open graph medadata -->
     <meta property="og:type" content="website">
     <meta property="og:title" content="Trackpulse - Log your public transport journeys">
@@ -39,7 +27,7 @@
     <header>
         <h1>Welcome to TrackPulse (Beta)</h1>
         <h2>{{ logCount }} trips logged and counting!</h2>
-        <h2>This website is the sucsessor to the TrackPulse Vic Discord bot and is still in development.</h2>
+        <h2>This website is the successor to the TrackPulse Vic Discord bot and is still in development.</h2>
     </header>
     <main>
         <div class="box-div" style="margin: 0 auto; text-align: center; max-width: 700px;">

@@ -90,3 +90,24 @@
 .fleet-trains small {
     display: block;
 }
+
+@media (max-width: 768px) {
+    .fleet-filters button {
+        flex: 1;
+        min-height: 46px;
+        padding: 0 8px;
+        border-radius: 10px;
+    }
+
+    .fleet-group {
+        border-radius: 12px;
+    }
+
+    .fleet-group summary {
+        padding: 14px;
+    }
+
+    .fleet-trains {
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    }
+}
