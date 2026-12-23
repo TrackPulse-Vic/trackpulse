@@ -1,14 +1,8 @@
-.train-photo {
-    width:500px;
-    border-radius: 10px;
+.vehicle-photo {
+    margin: 0 auto 16px;
 }
 
 @media (max-width: 768px) {
-    .train-photo{
-        width: 100%;
-        max-width: 500px;
-    }
-    
     table {
         max-width: 100%;
         table-layout: fixed;

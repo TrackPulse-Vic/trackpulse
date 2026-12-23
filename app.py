@@ -28,7 +28,7 @@ from scripts.timetable import getNetwork, updateTimetable
 from scripts.trainNetwork import travelledNetwork
 from scripts.trainset import findSets, findTramSets, trainInfo, updateLists
 from scripts.userDBmanager import addUser, getUser, setPrivacy
-from scripts.vrpApi import getTrainImage
+from scripts.vrpApi import getPhotos
 
 
 dotenv.load_dotenv()
@@ -598,8 +598,7 @@ def singleLogPage(id):
 @app.route('/stats/<mode>/<vehicle>')
 def trainPage(mode, vehicle):
     traininfo = trainInfo(vehicle)
-    photoURL, photographer = getTrainImage(vehicle.split('-')[0], thumbnail=False)
-    return render_template('trainpage.html',mode=mode, vehicle=vehicle, photoURL=photoURL, photographer=photographer, trainInfo=traininfo)
+    return render_template('trainpage.html',mode=mode, vehicle=vehicle, trainInfo=traininfo)
 
 # log add api
 @app.route('/api/addLog', methods=['POST'])
@@ -931,19 +930,13 @@ def apiLocations(mode):
     return jsonify(getVehiclePositions(mode))
  
 
-@app.route(f'/api/photo/<mode>')
-def apiPhoto(mode):
-    # if not request.referrer or not request.referrer.startswith(request.host_url):
-    #     return jsonify({"error": "Access denied"}), 403
-    number = request.args.get('number')
-    if mode == 'train':
-        if number.startswith('V') or number.startswith('S'):
-            number = number[1:]
-        images = requests.get(f'https://victorianrailphotos.com/api/photos/{number}')
-        data = images.json()
-        imgURL = data['photos'][0]['thumbnail']
-        return redirect(imgURL)
-    return jsonify({"error": "Invalid mode"}), 400
+# tram and bus photos, trains go straight to the photo site
+@app.route('/api/photos/<kind>/<number>')
+def apiPhotos(kind, number):
+    photos = getPhotos(kind, number)
+    if photos is None:
+        return jsonify({"error": "Couldn't load photos"}), 502
+    return jsonify({"photos": photos})
 
 # user facing API
 @app.route('/api')

@@ -6,6 +6,8 @@
         <title>{{vehicle}} - TrackPulse</title>
         <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
         <link rel="stylesheet" href="{{ url_for('static', filename='css/viewer.css') }}">
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/photos.css') }}">
+        <script src="{{ url_for('static', filename='js/photos.js') }}" defer></script>
         <link rel="stylesheet" href="{{ url_for('static', filename='css/trainpage.css') }}">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta charset="utf-8">
@@ -15,19 +17,9 @@
     <body>
         {% include 'navbar.html' %}
         <div class="box-div">
-            <h1>{{ trainInfo.trainType}} {{ trainInfo.setNumber }}</h1>
-            {% if photoURL %}
-                <div style="text-align: center;">
-                    <a href="https://victorianrailphotos.com/trains/{{vehicle}}" target="_blank">
-                        <img src="{{ photoURL }}" alt="Photo of vehicle {{ vehicle }}" class="train-photo">
-                    </a>
-                    {% if photographer %}
-                        <p style="font-size: 0.9em; color: var(--text-secondary-color);">Photo by {{ photographer }}</p>
-                    {% endif %}
-                </div>
-            {% else %}
-                <p>No photo available for this vehicle.</p>
-            {% endif %}
+            <h1>{% if trainInfo %}{{ trainInfo.trainType }} {{ trainInfo.setNumber }}{% else %}{{ vehicle }}{% endif %}</h1>
+            <div class="vehicle-photo" data-gallery data-mode="{{ mode }}" data-number="{{ (trainInfo.setNumber if trainInfo) or vehicle }}" data-type="{{ (trainInfo.trainType if trainInfo) or '' }}" data-empty="No photos yet"></div>
+            {% if trainInfo %}
             <table>
                 <tr>
                     <th>Train Type</th>
@@ -46,6 +38,7 @@
                     <td>{{ trainInfo.livery }}</td>
                 </tr>
             </table>
+            {% endif %}
         </div>
     </body>
 </html>

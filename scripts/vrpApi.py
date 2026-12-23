@@ -1,56 +1,39 @@
+import re
+import time
+
 import requests
 
+CACHE_SECONDS = 60 * 60
+_cache = {}
 
-def getTrainImage(number, thumbnail=False):
-    apiURL = f"https://victorianrailphotos.com/api/photos/{number}"
-    
-    if thumbnail:
-        thummy = 'thumbnail'
-    else:
-        thummy = 'url'
-    
-    # Make a GET request to fetch the photo data
+
+def getPhotos(kind, number):
+    '''
+    Tram and bus photos from Victorian Rail Photos. Browsers can only ask it for trains directly.
+    Returns None if the site couldn't be reached.
+    '''
+    if kind not in ('tram', 'bus') or not re.fullmatch(r'[A-Za-z0-9]{1,12}', number or ''):
+        return []
+    number = number.upper()
+    saved = _cache.get((kind, number))
+    if saved and time.time() - saved[0] < CACHE_SECONDS:
+        return saved[1]
+
     try:
-        response = requests.get(apiURL)
-        if response.status_code != 200:
-            return None, None
-        
-        photos = response.json().get('photos', [])
-        featured_photos = [photo for photo in photos if photo.get('featured') == 1]
-        
-        if featured_photos:
-            photo = featured_photos[-1]
-            photo_url = photo[f'{thummy}']
-            photographer = photo.get('photographer', 'Unknown')
-            url_response = requests.head(photo_url)
-            if url_response.status_code == 200:
-                try:
-                    response = requests.get(f'https://victorianrailphotos.com/api/view/{photo["id"]}/train')
-                    print('added view count api')
-                    print('response: ', response.text)
-                except Exception as e:
-                    print('couldnt add view count api')
-                    print('error: ', e)
-                return photo_url, photographer
-            return None, None
-        
-        if photos:
-            photo = photos[-1]
-            photo_url = photo[f'{thummy}']
-            photographer = photo.get('photographer', 'Unknown')
-            url_response = requests.head(photo_url)
-            if url_response.status_code == 200:
-                try:
-                    requests.get(f'https://victorianrailphotos.com/api/view/{photo["id"]}/train')
-                    print('added view count api')
-                    print('response: ', response.text)
-                except Exception as e:
-                    print('couldnt add view count api')
-                    print('error: ', e)
-                return photo_url, photographer
-            return None, None
-        
-        return None, None
-    
-    except requests.RequestException:
-        return None, None
+        response = requests.get(f'https://victorianrailphotos.com/api/photos/{kind}/{number}', timeout=5)
+        if response.status_code == 404:
+            photos = []  # it sends 404 when there are none
+        else:
+            response.raise_for_status()
+            photos = [
+                {key: photo.get(key) for key in ('id', 'type', 'featured', 'photographer')}
+                for photo in response.json().get('photos', [])
+            ]
+    except (requests.RequestException, ValueError, AttributeError) as error:
+        print(f'Could not get {kind} photos: {error}')
+        return None
+
+    if len(_cache) > 2000:
+        _cache.clear()
+    _cache[(kind, number)] = (time.time(), photos)
+    return photos
