@@ -74,7 +74,6 @@
             let view = localStorage.getItem('travelMapView') === 'heat' ? 'heat' : 'lines';
             let shown = travelled.all; // what's on the map now, part of a year while replaying
             let steps = [];
-            let stepColors = [];
 
             const inYear = () => yearSelect.value === 'all' ? '' : ` in ${yearSelect.value}`;
             const notDone = () => yearSelect.value === 'all' ? 'Not done yet' : `Not done${inYear()}`;
@@ -109,8 +108,8 @@
                     } else if (isNew(i)) {
                         layer.setStyle({ color: '#fff', weight: 8, opacity: 1, dashArray: null });
                     } else if (heat) {
-                        const step = steps.findLastIndex((from) => trips >= from);
-                        layer.setStyle({ color: stepColors[step], weight: 4 + 4 * step / Math.max(1, steps.length - 1), opacity: 1, dashArray: null });
+                        const { level } = steps.findLast(({ from }) => trips >= from);
+                        layer.setStyle({ color: heatColors[level], weight: 3 + 6 * level / (heatColors.length - 1), opacity: 1, dashArray: null });
                     } else {
                         layer.setStyle({ color: lineColors[shown.edges[i].line] || lineColors[edge.lines[0]] || '#d0bcff', weight: 5, opacity: 1, dashArray: null });
                     }
@@ -131,10 +130,16 @@
                 shown = { edges: data.edges, stations: new Set(data.stations) };
                 map.closePopup();
 
-                // a few sections get most of the trips, so each step covers a bigger range than the last
+                // halfway between a log scale, which splits up the quiet track, and a normal one, which splits up the busy track
                 const busiest = Math.max(0, ...sections.map((_, i) => tripsOn(i)));
-                steps = [...new Set(heatColors.map((_, i) => Math.round(busiest ** (i / heatColors.length))))].filter((from) => from >= 1 && from <= busiest);
-                stepColors = heatColors.slice(heatColors.length - steps.length);
+                const levelOf = (trips) => {
+                    const size = busiest > 1 ? (Math.log(trips) / Math.log(busiest) + trips / busiest) / 2 : 1;
+                    return Math.min(heatColors.length - 1, Math.floor(size * heatColors.length));
+                };
+                steps = []; // the fewest trips for each colour that's used
+                for (let trips = 1; trips <= busiest; trips++) {
+                    if (!steps.length || levelOf(trips) !== steps.at(-1).level) steps.push({ from: trips, level: levelOf(trips) });
+                }
                 paint(shown);
 
                 // busiest track on top, then the stations
@@ -143,11 +148,11 @@
                 [...travelledSections].reverse().forEach(({ layer }) => layer.bringToFront());
                 dots.forEach(({ layer }) => layer.bringToFront());
 
-                document.getElementById('heat-legend').replaceChildren('Trips:', ...steps.map((from, i) => {
-                    const to = i + 1 < steps.length ? steps[i + 1] - 1 : busiest;
+                document.getElementById('heat-legend').replaceChildren('Trips:', ...steps.map(({ from, level }, i) => {
+                    const to = i + 1 < steps.length ? steps[i + 1].from - 1 : busiest;
                     const item = document.createElement('span');
                     const swatch = document.createElement('i');
-                    swatch.style.background = stepColors[i];
+                    swatch.style.background = heatColors[level];
                     item.append(swatch, from === to ? `${from}` : `${from}-${to}`);
                     return item;
                 }));
