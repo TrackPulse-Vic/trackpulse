@@ -36,6 +36,9 @@ dotenv.load_dotenv()
 app = Flask(__name__)
 app.secret_key =os.getenv('APP_SECRET_KEY')
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 86400
+# stay logged in for this long after the last visit, keepLoggedIn() renews it
+app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(days=90)
+app.config['SESSION_REFRESH_EACH_REQUEST'] = False
 
 # Flask-Limiter instance
 limiter = Limiter(app)
@@ -198,6 +201,18 @@ def get_stop_names_for_mode(mode):
     return load_station_names_from_file(mode)
 
 
+@app.before_request
+def keepLoggedIn():
+    '''Renews the login once a day. Skips publicly cached files so the login cookie is never cached with them.'''
+    if request.path.startswith('/static/') or request.path == '/api/stops':
+        return
+    today = datetime.date.today().isoformat()
+    if session.get('user') and session.get('renewed') != today:
+        session.permanent = True
+        session['renewed'] = today
+        session['user'] = {'userinfo': session['user']['userinfo']}  # older logins also kept the auth0 tokens
+
+
 @app.after_request
 def add_cache_headers(response):
     if request.path.startswith('/static/'):
@@ -308,7 +323,8 @@ def login():
 @app.route("/callback", methods=["GET", "POST"])
 def callback():
     token = oauth.auth0.authorize_access_token()
-    session["user"] = token
+    session.permanent = True
+    session["user"] = {'userinfo': token['userinfo']}
     addUser(session["user"]['userinfo']['sub'], session["user"]['userinfo']['name'], session["user"]['userinfo']['email']) # add user to database if not exists
     return redirect("/dashboard")
 
