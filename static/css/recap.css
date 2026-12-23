@@ -1,0 +1,55 @@
+.recap-map {
+    display: block;
+    width: 100%;
+    height: 420px;
+}
+
+.recap-map path {
+    fill: none;
+    stroke-width: 1.5px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.recap-map .ridden {
+    stroke-width: 4px;
+}
+
+.recap-new {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+    gap: 4px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.recap-new li {
+    overflow-wrap: anywhere;
+}
+
+.stat-filters .share-button {
+    padding: 10px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background: #222;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+@media (max-width: 768px) {
+    .recap-map {
+        height: 320px;
+    }
+
+    .recap-new {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    }
+
+    .stat-filters .share-button {
+        min-height: 48px;
+        border-radius: 10px;
+    }
+}

@@ -1,3 +1,4 @@
+{% from 'repeat-trip.html' import repeatTrip %}
 <!DOCTYPE html>
 <html lang="en">
     <head>
@@ -44,6 +45,7 @@
                     </div>
                 </div>
 
+                {{ repeatTrip(thing) }}
                 <div class="log-actions">
                 <button class="edit-log edit-btn">Edit</button>
                 <button class="edit-log share-button" type="button" data-title="TrackPulse trip" data-text="{{ thing[8] }} to {{ thing[9] }} on {{ (thing[6] or '') ~ ' ' ~ (thing[5] or '') }}, {{ thing[3] }}">Share</button>

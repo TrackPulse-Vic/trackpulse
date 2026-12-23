@@ -1,0 +1,10 @@
+{# links that fill in the log page. day is for trips logged on another date, so the next one goes on it too #}
+{% macro repeatTrip(log, day=none) %}
+{% if log[2] %}
+{% set start, end, line = log[8] or '', log[9] or '', log[7] or '' %}
+<div class="button-list repeat-trip">
+    <a href="{{ url_for('logPage', mode=log[2], from=start, to=end, route=line, day=day) }}">Log again</a>
+    {% if start != end %}<a href="{{ url_for('logPage', mode=log[2], from=end, to=start, route=line, day=day) }}">Return trip</a>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
