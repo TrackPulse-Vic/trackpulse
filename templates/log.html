@@ -1,3 +1,4 @@
+{% from 'repeat-trip.html' import repeatTrip %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -50,6 +51,7 @@
             {% endfor %}
         </ul>
         {% endif %}
+        {% if lastTrip %}{{ repeatTrip(lastTrip, lastDay) }}{% endif %}
     </div>
     {% endif %}
     {% if error %}
@@ -240,6 +242,22 @@
                 });
             }
             saved(() => sessionStorage.removeItem('tripDraft'));
+
+            // log again and return trip, done here so it works on a page saved on the phone
+            if (link.has('from')) {
+                const fields = form.elements;
+                fields.start.value = link.get('from');
+                fields.end.value = link.get('to') || '';
+                fields.date.value = link.get('day') || '';
+                const line = link.get('route') || '';
+                fields.line.value = line;
+                if (line && fields.line.value !== line) {
+                    fields.line.value = 'Other';
+                    fields.custom_line.value = line;
+                }
+                // a phone's keyboard would cover the page
+                if (matchMedia('(pointer: fine)').matches) fields.number.focus();
+            }
 
             form.addEventListener('submit', (event) => {
                 // every trip gets its own key, so sending it again can't log it twice

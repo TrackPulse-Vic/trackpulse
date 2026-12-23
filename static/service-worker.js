@@ -7,11 +7,11 @@ const OFFLINE_PAGE = '/static/offline.html'
 const MAX_PAGES = 40
 const DAY = 24 * 60 * 60 * 1000
 
-const SAVED_PAGES = /^\/(dashboard|log|log\/\d+|view|stats|stats\/[^/]+\/[^/]+|fleet|travelmap|wrapped|friends|leaderboard|user\/\d+|@\w+)$/
+const SAVED_PAGES = /^\/(dashboard|log|log\/\d+|view|stats|stats\/[^/]+\/[^/]+|fleet|travelmap|wrapped|recap|friends|leaderboard|user\/\d+|@\w+)$/
 const SAVED_DATA = /^\/api\/travelMap$/
 const LIBRARIES = ['unpkg.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net']
 // these only make sense right after something happened
-const ONE_TIME = ['message', 'error', 'restore', 'saved', 'done', 'logged']
+const ONE_TIME = ['message', 'error', 'restore', 'saved', 'done', 'logged', 'from', 'to', 'route', 'day']
 
 let logins = 0 // goes up on login and logout, so a slow page can't be saved after
 

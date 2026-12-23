@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'google-analytics.html' %}
+    {% include 'app-head.html' %}
+    <title>{{ name }} - TrackPulse</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/stats.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/recap.css') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta charset="utf-8">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
+</head>
+{% set trains = recap and recap.onlyTrains %}
+{% macro tile(name, value, detail='') %}
+<div class="stat-tile">
+    <span>{{ name }}</span>
+    <strong>{{ value }}</strong>
+    {% if detail %}<small>{{ detail }}</small>{% endif %}
+</div>
+{% endmacro %}
+<body>
+    {% include 'navbar.html' %}
+    <h1>{{ name }}</h1>
+    <div class="stat-filters">
+        {% if months %}
+        <select aria-label="Month" onchange="location.href = '{{ url_for('recapPage') }}?month=' + this.value">
+            {% if month not in months %}<option value="{{ month }}" selected>{{ name }}</option>{% endif %}
+            {% for option in months %}<option value="{{ option }}" {{ 'selected' if option == month }}>{{ monthName(option) }}</option>{% endfor %}
+        </select>
+        {% endif %}
+        {% if recap %}
+        <button type="button" class="share-button" data-title="{{ name }}" data-text="{{ name }}: {{ recap.trips }} trip{{ '' if recap.trips == 1 else 's' }}{% if recap.km %}, {{ '{:,}'.format(recap.km) }} km{% endif %}, {{ recap.stations }} {{ 'station' if trains else 'stop' }}{{ '' if recap.stations == 1 else 's' }}">Share</button>
+        {% endif %}
+    </div>
+
+    {% if not recap %}
+    <p>No trips in {{ name }}</p>
+    {% else %}
+    <div class="stat-tiles">
+        {{ tile('Trips', '{:,}'.format(recap.trips), '{:,} in {}'.format(recap.lastTrips, recap.lastName) if recap.lastTrips) }}
+        {{ tile('Days out', recap.days) }}
+        {% if recap.km %}{{ tile('Distance', '{:,} km'.format(recap.km), '' if trains else 'Vic trains only') }}{% endif %}
+        {{ tile('Stations' if trains else 'Stops', recap.stations, '{} new'.format(recap.new.station|length) if recap.new and recap.new.station) }}
+        {{ tile('Lines', recap.lineCount, '{} new'.format(recap.new.line|length) if recap.new and recap.new.line) }}
+        {{ tile('Trains' if trains else 'Vehicles', recap.vehicles, '{} new'.format(recap.new.number|length) if recap.new and recap.new.number) }}
+    </div>
+    {% if recap.soFar %}<p class="stat-note">Up to {{ recap.soFar }}</p>{% endif %}
+
+    <div class="stat-pair">
+        {% if recap.map %}
+        <section class="stat-box">
+            <h2>Map</h2>
+            <svg class="recap-map" viewBox="{{ recap.map.box|join(' ') }}" role="img" aria-label="Lines you travelled on">
+                {% for path in recap.map.paths %}<path d="{{ path.d }}"{% if path.colour %} stroke="{{ path.colour }}" class="ridden"{% else %} stroke="#444"{% endif %}/>{% endfor %}
+            </svg>
+        </section>
+        {% endif %}
+        {% if recap.lines %}
+        <section class="stat-box">
+            <h2>Top lines</h2>
+            <ol class="stat-list">
+                {% for line in recap.lines %}
+                <li><span>{{ line.name }}</span><b>{{ line.trips }}</b><i style="width: {{ line.size }}%{% if line.colour %}; background: {{ line.colour }}{% endif %}"></i></li>
+                {% endfor %}
+            </ol>
+        </section>
+        {% endif %}
+    </div>
+
+    {% if recap.records %}
+    <section class="stat-box">
+        <h2>Records</h2>
+        <div class="stat-records">
+            {% for title, value, detail, date in recap.records %}
+            <div>
+                <span>{{ title }}</span>
+                <strong>{{ value }}</strong>
+                {% if date %}<a href="{{ url_for('viewLogPage', table='true', date=date) }}">{{ detail }}</a>{% else %}<small>{{ detail }}</small>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if recap.new %}
+    <section class="stat-box">
+        <h2>New this month</h2>
+        {% for title, names in [('Lines', recap.new.line), ('Stations' if trains else 'Stops', recap.new.station), ('Trains' if trains else 'Vehicles', recap.new.number)] if names %}
+        <h3>{{ title }}</h3>
+        <ul class="recap-new">
+            {% for item in names[:30] %}<li>{{ item }}</li>{% endfor %}
+            {% if names|length > 30 %}<li>and {{ names|length - 30 }} more</li>{% endif %}
+        </ul>
+        {% endfor %}
+    </section>
+    {% endif %}
+    {% endif %}
+</body>
+</html>

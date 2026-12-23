@@ -408,6 +408,10 @@ code {
 }
 
 /* trips saved on the phone until there's signal */
+.repeat-trip {
+    margin-top: 14px;
+}
+
 .first-times {
     margin: 10px 0 0;
     padding: 0;
@@ -486,6 +490,12 @@ code {
     border-radius: 8px;
     background: #4a3a00;
     color: #fff;
+}
+
+.wrapped-link {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .wrapped-link a {

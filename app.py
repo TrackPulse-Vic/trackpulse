@@ -27,6 +27,7 @@ from scripts.log import getOperator, logTrip
 from scripts.map.main import getVehiclePositions
 from scripts.memories import firstTimes, onThisDay
 from scripts.reader import countLogs, deleteLog, getLogs, updateLog
+from scripts.recap import makeRecap, monthName, newRecap, recapMonths
 from scripts.stats import makeStats
 from scripts.timetable import getNetwork, updateTimetable
 from scripts.trainNetwork import travelledNetwork
@@ -414,7 +415,7 @@ def dashboardPage():
         wrappedYear = None
     now = datetime.datetime.now(MELBOURNE).date()
     return render_template('dashboard.html', session=session.get("user"), dashboard=dashboard_data, lineColors=lineColors, wrappedYear=wrappedYear,
-                           today=now, onThisDay=onThisDay(logs, now))
+                           today=now, onThisDay=onThisDay(logs, now), recapMonth=newRecap(logs, now), monthName=monthName)
 
 def profile_display_name(user):
     if user.get('username'):
@@ -622,6 +623,22 @@ def wrappedPage():
     updateTimetable()
     return render_template('wrapped.html', wrapped=makeWrapped(logs, getNetwork(), year, STATS_COLOURS), year=year, years=years)
 
+@app.route('/recap')
+def recapPage():
+    if not session.get("user"):
+        return redirect('/login')
+    logs = getLogs(user=session.get('user')['userinfo']['sub'])
+    today = datetime.datetime.now(MELBOURNE).date()
+    months = recapMonths(logs)
+    month = request.args.get('month') or ''
+    if not re.fullmatch(r'[1-9]\d{3}-(0[1-9]|1[0-2])', month, re.ASCII):
+        thisMonth = f'{today:%Y-%m}'
+        month = newRecap(logs, today) or next((option for option in months if option <= thisMonth), thisMonth)
+    updateTimetable()
+    return render_template('recap.html', recap=makeRecap(logs, getNetwork(), month, STATS_COLOURS, today),
+                           month=month, months=months, name=monthName(month), monthName=monthName)
+
+
 def findFirstTimes(user, logID):
     '''What was new about one of the user's trips'''
     try:
@@ -640,7 +657,11 @@ def logPage():
     mode = request.args.get('mode') or 'victrain'
     message = request.args.get('message', None)
     logged = request.args.get('logged', type=int)
-    firsts = findFirstTimes(session.get('user')['userinfo']['sub'], logged) if logged else []
+    userID = session.get('user')['userinfo']['sub']
+    firsts = findFirstTimes(userID, logged) if logged else []
+    lastTrip = next(iter(getLogs(user=userID, id=logged)), None) if logged else None
+    # trips from another day are usually logged a few at a time
+    lastDay = lastTrip[3] if lastTrip and lastTrip[3] != datetime.datetime.now().strftime('%Y-%m-%d') else None
 
     automodes = ['victrain', 'victram']
     
@@ -691,7 +712,7 @@ def logPage():
     displayName = display_mode_name(mode)
     categorizedLines = lineOptions.get(mode, {})
     otherModes = {name: display for name, display in MODE_DISPLAY_NAMES.items() if name != 'All'}
-    return render_template('log.html', modes=otherModes, error=request.args.get('error'), mode=mode, displayName=displayName, lineOptions=categorizedLines, stations=stations, message=message, firsts=firsts, automodes=automodes)
+    return render_template('log.html', modes=otherModes, error=request.args.get('error'), mode=mode, displayName=displayName, lineOptions=categorizedLines, stations=stations, message=message, firsts=firsts, lastTrip=lastTrip, lastDay=lastDay, automodes=automodes)
 
 
 @app.route('/api/stops')
