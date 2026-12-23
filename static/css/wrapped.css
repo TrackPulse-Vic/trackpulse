@@ -1,0 +1,343 @@
+.wrapped-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 1320px;
+}
+
+.wrapped-title select {
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background: #222;
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+}
+
+/* like the line maps above train doors */
+.wrapped-stops {
+    display: flex;
+    max-width: 1320px;
+    margin-bottom: 12px;
+}
+
+.wrapped-stops button {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 24px 0 0;
+    border: 0;
+    background: none;
+    color: #bbb;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.wrapped-stops button::before,
+.wrapped-stops button::after {
+    content: "";
+    position: absolute;
+    top: 10px;
+    left: -50%;
+    width: 100%;
+    height: 4px;
+    background: #444;
+}
+
+.wrapped-stops button:first-child::before {
+    display: none;
+}
+
+.wrapped-stops button::after {
+    top: 5px;
+    z-index: 1;
+    left: calc(50% - 7px);
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border: 3px solid #444;
+    border-radius: 50%;
+    background: #000;
+}
+
+.wrapped-stops .passed::before {
+    background: #fff;
+}
+
+.wrapped-stops .passed::after {
+    border-color: #fff;
+}
+
+.wrapped-stops [aria-current] {
+    color: #fff;
+    font-weight: bold;
+}
+
+.wrapped-stops [aria-current]::after {
+    background: #fff;
+}
+
+.wrapped-cards {
+    position: relative;
+    display: flex;
+    gap: 12px;
+    max-width: 1320px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+}
+
+.wrapped-cards::-webkit-scrollbar {
+    display: none;
+}
+
+.card {
+    display: flex;
+    flex: 0 0 min(100%, 400px);
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: 600px;
+    padding: 24px;
+    scroll-snap-align: start;
+    overflow-wrap: anywhere;
+}
+
+.card.blue { background: #00518b; color: #fff; }
+.card.white { background: #f6f5f0; color: #111; }
+.card.black { background: #1e1e1e; color: #fff; }
+.card.green { background: #00753a; color: #fff; }
+.card.yellow { background: #fcb919; color: #111; }
+.card.purple { background: #7d4099; color: #fff; }
+
+.card p {
+    margin: 0 0 6px;
+    font-size: 17px;
+    line-height: 1.4;
+}
+
+.card .big {
+    font-size: 24px;
+}
+
+.card strong {
+    display: block;
+    line-height: 1.05;
+    letter-spacing: -.02em;
+}
+
+.card .huge {
+    margin: 4px 0 8px -4px;
+    font-size: 128px;
+}
+
+.card .large {
+    margin-bottom: 8px;
+    font-size: 40px;
+}
+
+.card .bottom {
+    margin-top: auto;
+    padding-top: 16px;
+}
+
+.card ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.card table {
+    width: 100%;
+    margin-top: 14px;
+    border-collapse: collapse;
+}
+
+.card td {
+    padding: 8px 0;
+    border: 0;
+    border-top: 1px solid currentColor;
+    background: none;
+    text-align: left;
+}
+
+.card tr,
+.card tr:hover {
+    background: none !important;
+}
+
+.card td:last-child {
+    text-align: right;
+}
+
+.maps {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+    margin: 8px -24px 0;
+}
+
+.maps svg {
+    flex: 3 1 220px;
+    width: 100%;
+    min-height: 0;
+}
+
+.maps svg + svg {
+    flex: 2 1 150px;
+}
+
+#network path {
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+}
+
+#network .ridden {
+    stroke-width: 4px;
+}
+
+.bars {
+    margin-top: 18px !important;
+}
+
+.bars li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.bars i {
+    flex-shrink: 0;
+    height: 12px;
+    margin-top: 4px;
+}
+
+.bars li::after {
+    content: "";
+    flex-basis: 100%;
+    order: 1;
+}
+
+.bars i {
+    order: 2;
+}
+
+.card figure {
+    margin: 16px -24px 0;
+}
+
+.card figure img {
+    display: block;
+    width: 100%;
+    height: 210px;
+    object-fit: cover;
+}
+
+.card figcaption {
+    padding: 4px 24px 0;
+    font-size: 13px;
+}
+
+.numbers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 12px;
+    font-size: 15px !important;
+}
+
+.months {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    margin: 20px 0 10px !important;
+}
+
+.months li {
+    flex: 1;
+    text-align: center;
+    font-size: 13px;
+}
+
+.months i {
+    display: block;
+    background: #111;
+}
+
+.stations {
+    columns: 2;
+    column-gap: 16px;
+    margin: 14px 0 !important;
+}
+
+.stations li {
+    padding: 3px 0;
+    break-inside: avoid;
+}
+
+.card canvas {
+    width: 100%;
+    height: auto;
+}
+
+.card .buttons,
+.wrapped-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.card .buttons > *,
+.wrapped-buttons button {
+    flex: 1;
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 13px;
+    border: 0;
+    border-radius: 4px;
+    background: #fff;
+    color: #111;
+    font: inherit;
+    font-weight: bold;
+    line-height: 22px;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.card .buttons [hidden] {
+    display: none;
+}
+
+.wrapped-buttons {
+    max-width: 400px;
+}
+
+.wrapped-buttons button {
+    background: #2e2e2e;
+    color: #fff;
+}
+
+.wrapped-buttons button:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+@media (max-width: 768px) {
+    .wrapped-title {
+        margin: 10px 0 !important;
+    }
+
+    .card {
+        min-height: calc(100dvh - 210px);
+    }
+
+    /* swipe instead */
+    .wrapped-buttons {
+        display: none;
+    }
+}

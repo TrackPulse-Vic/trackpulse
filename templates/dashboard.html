@@ -145,6 +145,9 @@
     {% include 'navbar.html' %}
 
     <h1>Dashboard</h1>
+    {% if wrappedYear %}
+    <p class="wrapped-link"><a href="{{ url_for('wrappedPage', year=wrappedYear) }}">See your {{ wrappedYear }} wrapped</a></p>
+    {% endif %}
 
     <div class="box-div dashboard-box">
         <h2>Quick log</h2>

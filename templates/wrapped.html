@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'google-analytics.html' %}
+    {% include 'app-head.html' %}
+    <title>{{ year }} wrapped - TrackPulse</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/wrapped.css') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta charset="utf-8">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
+</head>
+{% set stationWord = 'station' if wrapped and wrapped.onlyTrains else 'stop' %}
+{% set vehicleWord = 'train' if wrapped and wrapped.onlyTrains else 'vehicle' %}
+{% macro plural(count, word) %}{{ '{:,}'.format(count) }} {{ word }}{{ '' if count == 1 else 's' }}{% endmacro %}
+<body class="wrapped-page">
+    {% include 'navbar.html' %}
+    <h1 class="wrapped-title">{{ year }} wrapped
+        {% if years|length > 1 %}
+        <select aria-label="Year" onchange="location.href = '{{ url_for('wrappedPage') }}?year=' + this.value">
+            {% for option in years %}<option {{ 'selected' if option == year }}>{{ option }}</option>{% endfor %}
+        </select>
+        {% endif %}
+    </h1>
+
+    {% if not wrapped %}
+    <p>No trips in {{ year }}. <a href="{{ url_for('dashboardPage') }}">Log one</a></p>
+    {% else %}
+    <nav class="wrapped-stops" aria-label="Cards"></nav>
+    <main class="wrapped-cards" tabindex="0" aria-label="{{ year }} wrapped">
+
+        <section class="card blue" data-stop="Trips">
+            <p>In {{ year }} you took</p>
+            <strong class="huge">{{ '{:,}'.format(wrapped.trips) }}</strong>
+            <p class="big">trip{{ '' if wrapped.trips == 1 else 's' }} on {{ plural(wrapped.days, 'day') }}</p>
+            <div class="bottom">
+                {% if wrapped.lastYear %}<p>You took {{ '{:,}'.format(wrapped.lastYear) }} in {{ year - 1 }}.</p>{% endif %}
+                {% if wrapped.commonTrip and wrapped.commonTrip[1] > 1 %}<p>The most common one was {{ wrapped.commonTrip[0] }}, {{ wrapped.commonTrip[1] }} times.</p>{% endif %}
+                {% if wrapped.soFar %}<p>Counted up to {{ wrapped.soFar }}.</p>{% endif %}
+            </div>
+        </section>
+
+        {% if wrapped.map %}
+        <section class="card white" data-stop="Map">
+            <strong class="large">{{ '{:,}'.format(wrapped.km) }} km</strong>
+            <p>{{ 'by train' if wrapped.onlyVictoria else 'on Victorian trains' }}</p>
+            <svg width="0" height="0" aria-hidden="true"><defs><g id="network" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                {% for path in wrapped.map.paths %}<path d="{{ path.d }}" {% if path.colour %}stroke="{{ path.colour }}" class="ridden"{% else %}stroke="#d4d4d0"{% endif %}/>{% endfor %}
+            </g></defs></svg>
+            <div class="maps">
+                {% for name, box in [('Melbourne', wrapped.map.melbourne), ('Everywhere', wrapped.map.state)] if box %}
+                <svg viewBox="{{ box|join(' ') }}" role="img" aria-label="{{ name }}, the lines you travelled on"><use href="#network"/></svg>
+                {% endfor %}
+            </div>
+            <div class="bottom">
+                <p>Longest trip: {{ wrapped.longest.start }} to {{ wrapped.longest.end }}, {{ '{:,.0f}'.format(wrapped.longest.km) }} km on {{ wrapped.longest.date }}.</p>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if wrapped.lines %}
+        <section class="card black" data-stop="Lines">
+            <p>Your top line</p>
+            <strong class="large">{{ wrapped.lines[0].name }}</strong>
+            <ol class="bars">
+                {% for line in wrapped.lines %}
+                <li><span>{{ line.name }}</span><b>{{ line.trips }}</b><i style="width: {{ line.size }}%; background: {{ line.colour }}"></i></li>
+                {% endfor %}
+            </ol>
+            <div class="bottom">
+                <p>{{ plural(wrapped.lineCount, 'line') }} all up.</p>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if wrapped.vehicles %}
+        <section class="card green" data-stop="{{ vehicleWord|title }}s">
+            <strong class="large">{{ plural(wrapped.vehicles, ('' if wrapped.vehicles == 1 else 'different ') ~ vehicleWord) }}</strong>
+            {% if wrapped.newVehicles %}<p>{{ '{:,}'.format(wrapped.newVehicles) }} you hadn't been on before</p>{% endif %}
+            {% if wrapped.types %}
+            <table>
+                {% for type, trips in wrapped.types %}<tr><td>{{ type }}</td><td>{{ plural(trips, 'trip') }}</td></tr>{% endfor %}
+            </table>
+            {% endif %}
+            {% if wrapped.trains %}
+            <figure hidden></figure>
+            <div class="bottom">
+                {% if wrapped.trainTies == 1 %}
+                <p>You got {{ wrapped.trains[0].number }} the most, {{ wrapped.trainTrips }} times.</p>
+                {% else %}
+                <p>You got {{ wrapped.trainTies }} of them {{ wrapped.trainTrips }} times each{% if wrapped.trainTies == wrapped.trains|length %}:</p>
+                <p class="numbers">{% for train in wrapped.trains %}<span>{{ train.number }}</span>{% endfor %}</p>{% else %}.</p>{% endif %}
+                {% endif %}
+            </div>
+            {% endif %}
+        </section>
+        {% endif %}
+
+        <section class="card yellow" data-stop="Days">
+            {% if wrapped.topMonth %}
+            <p>Your biggest month was</p>
+            <strong class="large">{{ wrapped.topMonth }}</strong>
+            <p>with {{ plural(wrapped.monthTrips, 'trip') }}</p>
+            {% else %}
+            <strong class="large">Month by month</strong>
+            {% endif %}
+            <ol class="months">
+                {% for month in wrapped.months %}
+                <li><span>{{ month.count or '' }}</span><i style="height: {{ month.size * 1.3 }}px"></i><small>{{ month.label[0] }}</small></li>
+                {% endfor %}
+            </ol>
+            <table>
+                {% if wrapped.busiest %}<tr><td>Busiest day</td><td>{{ wrapped.busiest[1]|replace(' ' ~ year, '') }}, {{ wrapped.busiest[0] }}</td></tr>{% endif %}
+                {% if wrapped.streak %}<tr><td>Most days in a row</td><td>{{ wrapped.streak[0] }}</td></tr>{% endif %}
+                {% if wrapped.topWeekday %}<tr><td>Most common day</td><td>{{ wrapped.topWeekday }}</td></tr>{% endif %}
+            </table>
+        </section>
+
+        {% if wrapped.newStations %}
+        <section class="card purple" data-stop="New">
+            <strong class="large">{{ plural(wrapped.newStations|length, 'new ' ~ stationWord) }}</strong>
+            <p>You'd never logged {{ 'this one' if wrapped.newStations|length == 1 else 'these' }} before {{ year }}</p>
+            <ol class="stations">
+                {% for station in wrapped.newStations[:28] %}<li>{{ station }}</li>{% endfor %}
+            </ol>
+            {% if wrapped.newStations|length > 28 %}<p>and {{ wrapped.newStations|length - 28 }} more</p>{% endif %}
+        </section>
+        {% endif %}
+
+        <section class="card black" data-stop="Share">
+            <canvas width="1080" height="1350" role="img" aria-label="{{ year }}: {{ plural(wrapped.trips, 'trip') }}{% if wrapped.km %}, {{ '{:,}'.format(wrapped.km) }} km{% endif %}, {{ plural(wrapped.stations, stationWord) }}, {{ plural(wrapped.vehicles, vehicleWord) }}"></canvas>
+            <div class="buttons">
+                <button type="button" id="share-picture" hidden>Share</button>
+                <a id="save-picture" download="trackpulse-{{ year }}.png">Save picture</a>
+            </div>
+        </section>
+    </main>
+    <div class="wrapped-buttons">
+        <button type="button" id="back">Back</button>
+        <button type="button" id="next">Next</button>
+    </div>
+    {% endif %}
+
+    {% if wrapped %}
+    <script src="{{ url_for('static', filename='js/photos.js') }}"></script>
+    <script>
+        const wrapped = {{ {
+            'year': year, 'trains': wrapped.trains, 'box': wrapped.map and (wrapped.map.melbourne or wrapped.map.state),
+            'topLine': wrapped.lines[0].name if wrapped.lines else none,
+            'numbers': [
+                ['{:,}'.format(wrapped.trips), 'trip' if wrapped.trips == 1 else 'trips'],
+                ['{:,}'.format(wrapped.km), 'km'] if wrapped.km else ['{:,}'.format(wrapped.days), 'day' if wrapped.days == 1 else 'days'],
+                ['{:,}'.format(wrapped.stations), stationWord ~ ('' if wrapped.stations == 1 else 's')],
+                ['{:,}'.format(wrapped.vehicles), vehicleWord ~ ('' if wrapped.vehicles == 1 else 's')],
+            ],
+        }|tojson }};
+    </script>
+    <script src="{{ url_for('static', filename='js/wrapped.js') }}"></script>
+    {% endif %}
+</body>
+</html>
