@@ -22,9 +22,10 @@ from scripts.converter import convertLogs
 from scripts.friends import FriendError, acceptFriend, addFriend, countRequests, friendStatus, getFriends, publicUsers, removeFriend
 from scripts.fleet import TRAM_TYPES, fleetChecklist, readFleet, readTramFleet
 from scripts.leaderboard import BOARDS, TIMES, makeLeaderboard
-from scripts.liveTrip import LiveTripError, findLiveTrip
+from scripts.liveTrip import MELBOURNE, LiveTripError, findLiveTrip
 from scripts.log import getOperator, logTrip
 from scripts.map.main import getVehiclePositions
+from scripts.memories import firstTimes, onThisDay
 from scripts.reader import countLogs, deleteLog, getLogs, updateLog
 from scripts.stats import makeStats
 from scripts.timetable import getNetwork, updateTimetable
@@ -411,7 +412,9 @@ def dashboardPage():
     wrappedYear = today.year if today.month == 12 else today.year - 1 if today.month == 1 else None
     if not any(str(log[3]).startswith(f'{wrappedYear}-') for log in logs):
         wrappedYear = None
-    return render_template('dashboard.html', session=session.get("user"), dashboard=dashboard_data, lineColors=lineColors, wrappedYear=wrappedYear)
+    now = datetime.datetime.now(MELBOURNE).date()
+    return render_template('dashboard.html', session=session.get("user"), dashboard=dashboard_data, lineColors=lineColors, wrappedYear=wrappedYear,
+                           today=now, onThisDay=onThisDay(logs, now))
 
 def profile_display_name(user):
     if user.get('username'):
@@ -619,12 +622,25 @@ def wrappedPage():
     updateTimetable()
     return render_template('wrapped.html', wrapped=makeWrapped(logs, getNetwork(), year, STATS_COLOURS), year=year, years=years)
 
+def findFirstTimes(user, logID):
+    '''What was new about one of the user's trips'''
+    try:
+        log = next(iter(getLogs(user=user, id=logID)), None)
+        return firstTimes(log, getLogs(user=user, mode=log[2]), display_mode_name(log[2])) if log else []
+    except Exception as e:
+        # the trip is already saved, so this shouldn't look like it failed
+        print(f'Error finding first times: {e}')
+        return []
+
+
 @app.route('/log')
 def logPage():
     if not session.get("user"):
         return redirect('/login')
     mode = request.args.get('mode') or 'victrain'
     message = request.args.get('message', None)
+    logged = request.args.get('logged', type=int)
+    firsts = findFirstTimes(session.get('user')['userinfo']['sub'], logged) if logged else []
 
     automodes = ['victrain', 'victram']
     
@@ -675,7 +691,7 @@ def logPage():
     displayName = display_mode_name(mode)
     categorizedLines = lineOptions.get(mode, {})
     otherModes = {name: display for name, display in MODE_DISPLAY_NAMES.items() if name != 'All'}
-    return render_template('log.html', modes=otherModes, error=request.args.get('error'), mode=mode, displayName=displayName, lineOptions=categorizedLines, stations=stations, message=message, automodes=automodes)
+    return render_template('log.html', modes=otherModes, error=request.args.get('error'), mode=mode, displayName=displayName, lineOptions=categorizedLines, stations=stations, message=message, firsts=firsts, automodes=automodes)
 
 
 @app.route('/api/stops')
@@ -761,7 +777,7 @@ def addLogAPI():
             print(f'error adding log: {logInfo}')
             return message, 400
 
-        return jsonify(logInfo), 200
+        return jsonify({**logInfo, 'firsts': findFirstTimes(logInfo['user'], logInfo['log_id'])}), 200
     except Exception as e:
         print(f"Error in /api/addLog: {e}")
         return "Internal Server Error, please try again later.", 500
@@ -870,6 +886,7 @@ def handle_log_submission(form_data):
     if not success:
         return logInfo, False, 'Error adding trip to Database, please try again.'
 
+    logInfo['log_id'] = success
     trip_message = (
         f"Trip logged! {logInfo.get('date')} | "
         f"{logInfo.get('line')} | "
@@ -891,7 +908,8 @@ def submitLogPage():
             return redirect(url_for('logPage', mode=request.form.get('mode'), error=message))
 
         # done tells the phone it can forget its saved copy
-        return redirect(url_for('logPage', mode=logInfo.get('mode'), message=message, done=request.form.get('trip_key') or None))
+        return redirect(url_for('logPage', mode=logInfo.get('mode'), message=message, done=request.form.get('trip_key') or None,
+                                logged=logInfo['log_id']))
     except Exception as e:
         print(f"Error in /log/submit: {e}")
         return redirect(url_for('logPage', mode=request.form.get('mode'), error='Internal Server Error, please try again later.'))

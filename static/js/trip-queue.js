@@ -40,7 +40,7 @@ self.tripQueue = (() => {
     }
 
     async function sendAll() {
-        const result = { sent: 0, retry: false, login: false };
+        const result = { sent: 0, firsts: [], retry: false, login: false };
         for (const { key } of await all()) {
             const trip = await get(key); // it might have been deleted since
             if (!trip || trip.problem) continue;
@@ -56,6 +56,7 @@ self.tripQueue = (() => {
             if (response.ok) {
                 await remove(key);
                 result.sent += 1;
+                result.firsts.push(...((await response.json().catch(() => null))?.firsts || []));
             } else if (response.status === 401) {
                 result.login = true;
                 break;

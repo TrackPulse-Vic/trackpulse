@@ -408,6 +408,23 @@ code {
 }
 
 /* trips saved on the phone until there's signal */
+.first-times {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    line-height: 1.6;
+}
+
+.waiting-trips .first-times {
+    margin: 0 0 8px;
+}
+
+.waiting-trips .first-times li {
+    display: list-item;
+    padding: 0;
+    border: 0;
+}
+
 .waiting-trips h2 {
     margin: 0 0 8px;
     font-size: 1.2rem;
