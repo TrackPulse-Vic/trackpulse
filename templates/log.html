@@ -7,11 +7,35 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
-</head>
+    <style>
+        .mode-field { max-width: 380px; margin-bottom: 12px; }
+        .log-entry input[type="submit"] { margin-top: 16px; min-width: 160px; }
+        .live-lookup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+        .live-lookup p { margin: 0; }
+        .overrides h2 { margin: 0 0 4px; font-size: 1.2rem; }
+        .overrides p { margin: 0 0 14px; color: #bbb; }
 
-<style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap');
-</style>
+        @media (min-width: 1200px) {
+            #log-form {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 380px;
+                gap: 10px;
+                align-items: start;
+            }
+            #log-form > .box-div { margin: 0; }
+            .overrides .fields { grid-template-columns: minmax(0, 1fr); }
+            .fields.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        }
+
+        @media (min-width: 769px) and (max-width: 1199px) {
+            .fields.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 768px) {
+            .mode-field { max-width: none; }
+        }
+    </style>
+</head>
 
 <body>
     {% include 'navbar.html' %}
@@ -26,15 +50,17 @@
         <h3 class="error">{{ error }}</h3>
     </div>
     {% endif %}
-    <div class="box-div">
-        <div class="log-entry">
-                <label for="mode-picker">Mode:</label>
-                <select id="mode-picker">
-                    {% for option, name in modes.items() %}
-                    <option value="{{ option }}" {{ 'selected' if option == mode }}>{{ name }}</option>
-                    {% endfor %}
-                </select><br><br>
+    <div class="log-entry">
+                <div class="mode-field">
+                    <label for="mode-picker">Mode:</label>
+                    <select id="mode-picker">
+                        {% for option, name in modes.items() %}
+                        <option value="{{ option }}" {{ 'selected' if option == mode }}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
                 {% macro lineField() %}
+                <div class="field">
                 <label for="line">Line:</label>
                 {% if lineOptions|length > 0 %}
                     <select id="line" name="line" required>
@@ -49,65 +75,91 @@
                         <option value="Other">Other</option>
                     </select>
                     <input type="text" id="custom-line" name="custom_line" placeholder="Enter line name" hidden>
-                    <br><br>
                 {% else %}
-                    <input type="text" id="line" name="line" required><br><br>
+                    <input type="text" id="line" name="line" required>
                 {% endif %}
+                </div>
                 {% endmacro %}
             <form action="/log/submit" method="post" id="log-form">
                 <input type="hidden" id="mode" name="mode" value="{{mode}}">
                 <input type="hidden" name="account" value="{{ account_id }}">
                 <input type="hidden" name="trip_key">
+                <div class="box-div">
+                <div class="fields{{ ' four' if mode not in automodes }}">
                 {% if mode != 'victrain' %}{{ lineField() }}{% endif %}
-                <label for="number">{% if mode == 'victrain' %}Carriage/Locomotive Number{% elif mode == 'victram' %}Tram Number{% else %}Vehicle Number{% endif %}:</label>
-                <input type="text" id="number" name="number" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" required><br><br>
+                <div class="field">
+                    <label for="number">{% if mode == 'victrain' %}Carriage/Locomotive Number{% elif mode == 'victram' %}Tram Number{% else %}Vehicle Number{% endif %}:</label>
+                    <input type="text" id="number" name="number" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" required>
+                </div>
 
                 {% if mode not in automodes %}
-                <label for="type">Type:</label>
-                <input id="type" name="type" list="types" placeholder="Unknown"><br><br>
+                <div class="field">
+                    <label for="type">Type:</label>
+                    <input id="type" name="type" list="types" placeholder="Unknown">
+                </div>
                 
-                <label for="operator">Operator:</label>
-                <input type="text" id="operator" name="operator"><br><br>
+                <div class="field">
+                    <label for="operator">Operator:</label>
+                    <input type="text" id="operator" name="operator">
+                </div>
                 {% endif %}
                 
-                <label for="start">Start:</label>
-                <input type="text" id="start" name="start" list="stations" autocomplete="off" autocapitalize="words" enterkeyhint="next" required><br><br>
+                <div class="field">
+                    <label for="start">Start:</label>
+                    <input type="text" id="start" name="start" list="stations" autocomplete="off" autocapitalize="words" enterkeyhint="next" required>
+                </div>
                 <datalist id="stations">
                     {% for station in stations %}
                         <option value="{{ station }}">
                             {% endfor %}
                         </datalist>
                         
-                <label for="end">End:</label>
-                <input type="text" id="end" name="end" list="stations" autocomplete="off" autocapitalize="words" enterkeyhint="next" required><br><br>
+                <div class="field">
+                    <label for="end">End:</label>
+                    <input type="text" id="end" name="end" list="stations" autocomplete="off" autocapitalize="words" enterkeyhint="next" required>
+                </div>
 
                 {% if mode == 'victrain' %}
-                <div class="live-lookup">
+                <div class="live-lookup wide">
                     <button type="button" id="find-times">Find live times</button>
                     <p id="live-status" role="status">Only works while the train is running</p>
                 </div>
                 {{ lineField() }}
                 {% endif %}
 
-                <label for="start_time">Start time:</label>
-                <input type="time" id="start_time" name="start_time"><br><br>
+                <div class="field">
+                    <label for="start_time">Start time:</label>
+                    <input type="time" id="start_time" name="start_time">
+                </div>
 
-                <label for="end_time">End time:</label>
-                <input type="time" id="end_time" name="end_time"><br><br>
+                <div class="field">
+                    <label for="end_time">End time:</label>
+                    <input type="time" id="end_time" name="end_time">
+                </div>
                 
-                <label for="notes">Notes:</label>
-                <textarea id="notes" name="notes" rows="2" cols="1"></textarea><br><br>
+                <div class="field wide">
+                    <label for="notes">Notes:</label>
+                    <textarea id="notes" name="notes" rows="2" cols="1"></textarea>
+                </div>
                 
+                </div>
                 <input type="submit" value="Log Trip">
+                </div>
                 
-                <div class="overrides">
-                    <p>These options will be automatically filled based on your selections but you can override them if needed:</p>
-                    <label for="date">Date:</label>
-                    <input type="date" id="date" name="date" ><br><br>
+                <div class="box-div overrides">
+                    <h2>Optional</h2>
+                    <p>You can leave this blank</p>
+                    <div class="fields">
+                    <div class="field">
+                        <label for="date">Date:</label>
+                        <input type="date" id="date" name="date" >
+                    </div>
 
                     {% if mode in automodes %}
-                    <label for="type">Type:</label>
-                    <input id="type" name="type" list="types"><br><br>
+                    <div class="field">
+                        <label for="type">Type:</label>
+                        <input id="type" name="type" list="types">
+                    </div>
                     <datalist id="types">
                         {% if mode == 'victram' %}
                         {% for tram in ['W-Class', 'Z-Class', 'A-Class', 'B-Class', 'C-Class', 'C2-Class', 'D-Class', 'E-Class', 'G-Class'] %}
@@ -134,13 +186,14 @@
                         {% endif %}
                     </datalist>
 
-                    <label for="operator">Operator:</label>
-                    <input type="text" id="operator" name="operator"><br><br>
+                    <div class="field">
+                        <label for="operator">Operator:</label>
+                        <input type="text" id="operator" name="operator">
+                    </div>
                     {% endif %}
+                    </div>
                 </div>
-                
             </form>
-        </div>
     </div>
     <script>
         (() => {

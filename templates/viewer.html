@@ -19,6 +19,7 @@
         {% if message %}
             <div class="box-div">{{ message }}</div>
         {% endif %}
+        <div class="log-bar">
         <form method="get" action="/view" class="log-tools">
             <select name="mode" id="filter" aria-label="Mode" onchange="this.form.submit()">
             {% for mode in modes %}
@@ -27,7 +28,9 @@
             </select>
             <noscript><button type="submit">Apply Filter</button></noscript>
         </form>
-        <div class="button-list" style="padding-bottom: 10px;"><a href='/view?table=true'>View as table</a></div>
+        <div class="button-list log-buttons"><a href='/view?table=true'>View as table</a></div>
+        </div>
+        <div class="log-grid">
         {% for log in logs %}
             <a href="/log/{{log[0]}}">
                 <div class="log-entry" style="--accent-color: {{ lineColors.get(log[2], {}).get(log[7], '#929598') }};">
@@ -42,6 +45,6 @@
         {% else %}
             <p>No logs available.</p>
         {% endfor %}
-
+        </div>
     </body>
 </html>

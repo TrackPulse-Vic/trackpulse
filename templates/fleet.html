@@ -51,15 +51,15 @@
         <button type="button" data-filter="no" aria-pressed="false">Not ridden</button>
     </div>
 
-    {% for group in checklist.main %}{{ fleetGroup(group) }}{% endfor %}
+    <div class="fleet-groups">{% for group in checklist.main %}{{ fleetGroup(group) }}{% endfor %}</div>
 
     <h2>Heritage and other locos</h2>
     <p>These don't count towards the total</p>
-    {% for group in checklist.other %}{{ fleetGroup(group) }}{% endfor %}
+    <div class="fleet-groups">{% for group in checklist.other %}{{ fleetGroup(group) }}{% endfor %}</div>
 
     <h2>Trams</h2>
     <p>You've been on {{ trams.ridden }} of {{ trams.total }} Melbourne trams</p>
-    {% for group in trams.main %}{{ fleetGroup(group, tram=True) }}{% endfor %}
+    <div class="fleet-groups">{% for group in trams.main %}{{ fleetGroup(group, tram=True) }}{% endfor %}</div>
 
     {% set unmatched = checklist.unmatched + trams.unmatched %}
     {% if unmatched %}

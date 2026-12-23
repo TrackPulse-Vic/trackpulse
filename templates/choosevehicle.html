@@ -8,10 +8,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
     <style>
+        .candidate-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        .box-div .button-list { margin-top: 12px; }
         .candidate-list label {
             display: block;
             padding: 10px;
-            margin-bottom: 8px;
+            margin: 0;
             border: 1px solid var(--border-color);
             border-radius: 5px;
             background-color: var(--secondary-color);
@@ -19,6 +26,7 @@
         }
         .candidate-list input[type="radio"] {
             width: 20px;
+            min-height: 0;
             height: 20px;
             margin: 0 8px 0 0;
             vertical-align: middle;

@@ -16,6 +16,7 @@
     <body>
         {% include 'navbar.html' %}
         {% for thing in log %}
+            <div class="trip-page">
             <div class="log-single" style="--accent-color: {{ lineColors.get(thing[2], {}).get(thing[7], '#929598') }};">
                 <div class="log-display">
                     <h1 class="display-route">{{ thing[8] }} to {{ thing[9] }}</h1>
@@ -43,11 +44,14 @@
                     </div>
                 </div>
 
+                <div class="log-actions">
                 <button class="edit-log edit-btn">Edit</button>
                 <button class="edit-log share-button" type="button" data-title="TrackPulse trip" data-text="{{ thing[8] }} to {{ thing[9] }} on {{ (thing[6] or '') ~ ' ' ~ (thing[5] or '') }}, {{ thing[3] }}">Share</button>
                 <button class="edit-log delete-log" onclick="if(confirm('Are you sure you want to delete this log?')) { fetch('/api/deleteLog', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: '{{ thing[0] }}'}) }).then(r => r.ok ? window.location.href = '/view?message=Log {{thing[0]}} deleted successfully&table=true' : alert('Error')) }">Delete</button>
                 </div>
+            </div>
             <div class="vehicle-photo" data-gallery data-mode="{{ thing[2] }}" data-number="{{ thing[5] or '' }}" data-type="{{ thing[6] or '' }}"></div>
+            </div>
         {% endfor %}
     <script>
         // Edit form handling for each log entry

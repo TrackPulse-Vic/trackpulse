@@ -6,8 +6,13 @@
     <title>Log converter</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <style>
+        .field { margin-bottom: 14px; }
+        .box-div h2 { margin-bottom: 12px; }
+    </style>
 </head>
 <body>
+    {% include 'navbar.html' %}
     <h1>Convert from the Discord bot format to the website format</h1>
     <p>Use <code>/log export</code> on the Discord bot to get the CSV file.</p>
     {% if success %}
@@ -16,11 +21,15 @@
     {% if error %}
         <p style="color: red;">{{ error }}</p>
     {% endif %}
-    {% include 'navbar.html' %}
+    <div class="two-boxes">
     <div class="box-div">
+        <h2>Import</h2>
         <form action="/api/convert" method="post" class="log-entry" enctype="multipart/form-data">
+            <div class="field">
             <label for="file">Discord bot CSV file:</label>
-            <input type="file" id="file" name="file" accept=".csv"><br><br>
+            <input type="file" id="file" name="file" accept=".csv">
+            </div>
+            <div class="field">
             <label for="mode">Mode:</label>
             <select id="mode" name="mode" required>
                 <option value="victrain">Victoria Train</option>
@@ -33,15 +42,18 @@
                 <option value="watrain">Western Australia Train</option>
                 <option value="actlightrail">ACT Light Rail</option>
                 <option value="watrain">Western Australia Train</option>
-            </select><br><br>
+            </select>
+            </div>
             <input type="submit" value="Convert">
         </form>
     </div>
     <div class="box-div">
-        <h2>Export Victorian Train logs to Discord bot format</h2>
+        <h2>Export</h2>
+        <p>Victorian train logs for the Discord bot</p>
         <div class="button-list">
-            <p><a href="/api/trainlogs.csv">Export CSV</a></p>
+            <a href="/api/trainlogs.csv">Export CSV</a>
         </div>
+    </div>
     </div>
 </body>
 </html>

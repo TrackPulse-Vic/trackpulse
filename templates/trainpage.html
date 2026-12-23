@@ -16,10 +16,10 @@
 
     <body>
         {% include 'navbar.html' %}
+        <h1>{% if trainInfo %}{{ trainInfo.trainType }} {{ trainInfo.setNumber }}{% else %}{{ vehicle }}{% endif %}</h1>
+        <div class="trip-page">
+        {% if trainInfo %}
         <div class="box-div">
-            <h1>{% if trainInfo %}{{ trainInfo.trainType }} {{ trainInfo.setNumber }}{% else %}{{ vehicle }}{% endif %}</h1>
-            <div class="vehicle-photo" data-gallery data-mode="{{ mode }}" data-number="{{ (trainInfo.setNumber if trainInfo) or vehicle }}" data-type="{{ (trainInfo.trainType if trainInfo) or '' }}" data-empty="No photos yet"></div>
-            {% if trainInfo %}
             <table>
                 <tr>
                     <th>Train Type</th>
@@ -38,7 +38,9 @@
                     <td>{{ trainInfo.livery }}</td>
                 </tr>
             </table>
-            {% endif %}
+        </div>
+        {% endif %}
+        <div class="vehicle-photo" data-gallery data-mode="{{ mode }}" data-number="{{ (trainInfo.setNumber if trainInfo) or vehicle }}" data-type="{{ (trainInfo.trainType if trainInfo) or '' }}" data-empty="No photos yet"></div>
         </div>
     </body>
 </html>

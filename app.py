@@ -19,7 +19,9 @@ import requests
 
 from scripts.apiKeyManager import checkKey, generateKey
 from scripts.converter import convertLogs
+from scripts.friends import FriendError, acceptFriend, addFriend, countRequests, friendStatus, getFriends, publicUsers, removeFriend
 from scripts.fleet import TRAM_TYPES, fleetChecklist, readFleet, readTramFleet
+from scripts.leaderboard import BOARDS, TIMES, makeLeaderboard
 from scripts.liveTrip import LiveTripError, findLiveTrip
 from scripts.log import getOperator, logTrip
 from scripts.map.main import getVehiclePositions
@@ -338,7 +340,21 @@ def inject_mode_helpers():
     return {
         'display_mode_name': display_mode_name,
         'account_id': accountID(),
+        'friend_requests': friend_requests,
+        'friend_name': friend_name,
+        'profile_link': profile_link,
     }
+
+
+def friend_requests():
+    '''How many people are waiting for an answer, for the menu'''
+    user = session.get('user')
+    return countRequests(user['userinfo']['sub']) if user else 0
+
+
+def friend_name(user):
+    '''Never the name from their login, they only picked the username to be seen by others'''
+    return user['username'] or f"TrackPulse user #{user['id']}"
 
 # loging and callback
 @app.route("/login")
@@ -441,8 +457,10 @@ def profilePage(user_id=None, username=None):
     viewer = current_profile_user()
     is_owner = viewer is not None and user is not None and viewer['id'] == user['id']
 
+    friend = None if is_owner else friendStatus(viewer, user)
+
     # private and missing profiles look the same so ids can't be probed
-    if user is None or (user['private'] and not is_owner):
+    if user is None or (user['private'] and not is_owner and friend != 'friends'):
         return render_template('custommessage.html', message="This profile is private"), 404
 
     # links from before they picked a username
@@ -454,7 +472,9 @@ def profilePage(user_id=None, username=None):
     return render_template(
         'profile.html',
         profile=user,
-        display_name=profile_display_name(user),
+        display_name=friend_name(user) if user['private'] and not is_owner else profile_display_name(user),
+        friend=friend,
+        can_add=viewer is not None and not is_owner and bool(user['username']),
         dashboard=profile_data,
         lineColors=lineColors,
         is_owner=is_owner,
@@ -485,7 +505,70 @@ def profileUsername():
     except UsernameError as error:
         return redirect(profile_link(user, error=str(error)))
     user = current_profile_user()
-    return redirect(profile_link(user, message='Username saved.' if user['username'] else 'Username removed.'))
+    return redirect(profile_link(user, message='Username saved' if user['username'] else 'Username removed'))
+
+
+@app.route('/friends')
+def friendsPage():
+    if not session.get("user"):
+        return redirect('/login')
+    user = current_profile_user()
+    return render_template('friends.html', user=user, people=getFriends(user), message=request.args.get('message'), error=request.args.get('error'))
+
+
+@app.route('/friends/add', methods=['POST'])
+def friendsAdd():
+    if not session.get("user"):
+        return redirect('/login')
+    try:
+        other, friends = addFriend(current_profile_user(), request.form.get('username', ''))
+    except FriendError as error:
+        return redirect(url_for('friendsPage', error=str(error)))
+    name = friend_name(other)
+    return redirect(url_for('friendsPage', message=f'Added {name}' if friends else f'Request sent to {name}'))
+
+
+@app.route('/friends/<action>', methods=['POST'])
+def friendsAnswer(action):
+    if not session.get("user"):
+        return redirect('/login')
+    otherID = request.form.get('id', type=int)
+    if otherID is None or action not in ('accept', 'remove'):
+        return redirect(url_for('friendsPage'))
+    user = current_profile_user()
+    if action == 'remove':
+        removeFriend(user, otherID)
+        return redirect(url_for('friendsPage'))
+    if not acceptFriend(user, otherID):
+        return redirect(url_for('friendsPage', error='That request is gone'))
+    return redirect(url_for('friendsPage', message=f'Added {friend_name(getUser(user_id=otherID))}'))
+
+
+LEADERBOARD_SIZE = 100
+
+
+@app.route('/leaderboard')
+def leaderboardPage():
+    if not session.get("user"):
+        return redirect('/login')
+    user = current_profile_user()
+    friends = getFriends(user)['friends']
+    who = request.args.get('who')
+    if who not in ('friends', 'everyone'):
+        who = 'friends' if friends else 'everyone'
+    board = request.args.get('by') if request.args.get('by') in BOARDS else 'trips'
+    time = request.args.get('when') if request.args.get('when') in TIMES else 'all'
+    if board == 'km':
+        updateTimetable()
+
+    rows = makeLeaderboard([user, *friends] if who == 'friends' else publicUsers(), board, time)
+    joined = any(row['user']['id'] == user['id'] for row in rows)
+    if who == 'everyone':
+        rows = [row for row in rows if row['score']]
+        # always show where you are, even if you're a long way down
+        rows = rows[:LEADERBOARD_SIZE] + [row for row in rows[LEADERBOARD_SIZE:] if row['user']['id'] == user['id']]
+    return render_template('leaderboard.html', user=user, rows=rows, who=who, board=board, time=time, boards=BOARDS, times=TIMES,
+                           joined=joined, friends=friends)
 
 
 # line and operator colours for the stats page

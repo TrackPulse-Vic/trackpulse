@@ -1,0 +1,145 @@
+.friends-page {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+}
+
+.friends-page h2 {
+    margin: 0 0 12px;
+}
+
+.add-friend {
+    display: flex;
+    gap: 8px;
+}
+
+.box-div .add-friend input {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+}
+
+.friend-help {
+    margin: 10px 0 0;
+    color: #bbb;
+}
+
+.friend-list {
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+}
+
+.friend-list:last-child {
+    margin-bottom: 0;
+}
+
+.friend-list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-top: 1px solid #383838;
+}
+
+.friend-list li:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.friend-list li > :first-child {
+    flex: 1;
+    min-width: 0;
+    color: inherit;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.box-div .friend-list button,
+.box-div .add-friend button {
+    width: auto;
+}
+
+/* on someone's profile */
+.friend-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 12px;
+}
+
+.friend-row button {
+    min-height: 40px;
+    padding: 8px 18px;
+    border: 1px solid var(--button-border-color);
+    border-radius: 5px;
+    background: var(--button-color);
+    color: var(--text-color);
+    font: inherit;
+    cursor: pointer;
+}
+
+.board-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.board-filters select {
+    padding: 10px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background: #222;
+    color: #fff;
+    font: inherit;
+}
+
+.board {
+    max-width: 900px;
+    margin: 0;
+}
+
+.board th:first-child {
+    width: 3em;
+}
+
+.board th:last-child,
+.board td:last-child {
+    text-align: right;
+}
+
+.board td {
+    overflow-wrap: anywhere;
+}
+
+.board .you {
+    font-weight: bold;
+}
+
+@media (max-width: 768px) {
+    .friends-page {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+
+    .friend-row {
+        justify-content: center;
+    }
+
+    .friend-row button {
+        min-height: 48px;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: bold;
+    }
+
+    .board-filters select {
+        flex: 1 1 28%;
+        min-width: 0;
+        min-height: 48px;
+        padding: 10px;
+        border-radius: 10px;
+    }
+}

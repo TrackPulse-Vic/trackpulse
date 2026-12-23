@@ -79,11 +79,11 @@ body {
 
 .box-div {
     border: 1px solid var(--border-color);
-    padding: 10px;
+    box-sizing: border-box;
+    padding: 16px;
     margin-bottom: 10px;
     border-radius: 5px;
     background-color: var(--primary-color);
-    width: max-content;
     box-shadow: 
     /* Ambient Shadow */
     0px 4px 6px -1px rgba(0, 0, 0, 0.1),
@@ -95,21 +95,74 @@ body {
     font-size: larger;
 }
 
+.box-div > :first-child {
+    margin-top: 0;
+}
+
+.box-div > :last-child {
+    margin-bottom: 0;
+}
+
 .log-entry label {
-    display: inline-block;
-    width: 100px;
+    display: block;
+    margin-bottom: 6px;
     font-weight: bold;
 }
 .log-entry input, .log-entry select, .log-entry textarea, .box-div input, .box-div select, .box-div textarea, .box-div button {
-    width: 200px;
-    padding: 5px;
-    margin-bottom: 10px;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 40px;
+    margin: 0;
+    padding: 8px 10px;
     border: 1px solid var(--button-border-color);
-    border-radius: 3px;
+    border-radius: 5px;
     background-color: var(--button-color);
     color: var(--text-color);
+    font: inherit;
+}
+.box-div button, .log-entry input[type="submit"] {
+    width: auto;
+    padding: 8px 18px;
+    cursor: pointer;
+}
+.log-entry input[type="submit"] {
+    border-color: #fff;
+    background: #fff;
+    color: #111;
+    font-weight: bold;
+}
+.log-entry input[type="submit"]:disabled {
+    opacity: .5;
 }
 
+/* form boxes, next to each other when there's room */
+.fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+.fields .wide {
+    grid-column: 1 / -1;
+}
+.fields input + input:not([hidden]), .fields select + input:not([hidden]) {
+    margin-top: 8px;
+}
+.fields textarea {
+    display: block;
+    resize: vertical;
+}
+
+/* boxes next to each other on a computer */
+.two-boxes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+    margin-bottom: 10px;
+}
+.two-boxes > .box-div {
+    margin-bottom: 0;
+}
 
 
 .success {
@@ -126,12 +179,12 @@ body {
 }
 
 .button-list a {
-    display: inline;
-    font-size: large;
+    display: inline-flex;
+    align-items: center;
     background-color: var(--button-color);
     border: 1px solid var(--button-border-color);
-    border-radius: 3px;
-    padding: 5px;
+    border-radius: 5px;
+    padding: 8px 14px;
     transition-duration: 0.5s;
     cursor:pointer;
     box-shadow: 
@@ -188,6 +241,12 @@ code {
         margin-left: 12px;
         margin-right: 12px;
     }
+    .two-boxes, .fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .fields {
+        gap: 14px;
+    }
     a, button, input, select, summary, label {
         touch-action: manipulation;
     }
@@ -199,13 +258,8 @@ code {
         overflow-wrap: anywhere;
     }
     .box-div {
-        width: 100% !important;
-        box-sizing: border-box;
         padding: 14px;
         border-radius: 12px;
-    }
-    .box-div h2:first-child {
-        margin-top: 0;
     }
     /* anything smaller than 16px makes iphones zoom in when you tap it */
     input, select, textarea {
@@ -215,8 +269,6 @@ code {
     .box-div input:not([type="radio"]), .box-div select, .box-div textarea, .box-div button {
         width: 100%;
         min-height: 48px;
-        box-sizing: border-box;
-        margin-bottom: 0;
         padding: 10px 12px;
         border-radius: 10px;
         font-family: inherit;
@@ -225,31 +277,6 @@ code {
         font-size: 16px;
         font-weight: bold;
         cursor: pointer;
-    }
-    .log-entry label {
-        display: block;
-        width: auto;
-        margin: 14px 0 6px;
-    }
-    .log-entry br {
-        display: none;
-    }
-    .log-entry > label:first-child {
-        margin-top: 0;
-    }
-    .log-entry .live-lookup {
-        margin-top: 14px;
-    }
-    .log-entry .live-lookup p {
-        margin: 8px 0 0;
-    }
-    .log-entry input[type="submit"] {
-        margin-top: 18px;
-        background: #fff;
-        color: #111;
-    }
-    .log-entry input[type="submit"]:disabled {
-        opacity: .5;
     }
     .button-list a {
         flex: 1 1 calc(50% - 20px); /* Two buttons per row */
@@ -347,6 +374,14 @@ code {
 }
 
 @media (min-width: 769px) {
+    body {
+        margin-left: 16px;
+        margin-right: 16px;
+        margin-bottom: 24px;
+    }
+    h1 {
+        margin: 0 0 14px;
+    }
     .phone-only {
         display: none !important;
     }

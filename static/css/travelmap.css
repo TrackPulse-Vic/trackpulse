@@ -89,6 +89,28 @@
     accent-color: #fff;
 }
 
+#busiest summary,
+#unmatched summary {
+    cursor: pointer;
+}
+
+@media (min-width: 769px) {
+    #travel-map {
+        height: calc(100vh - 270px); /* the whole map fits on the screen */
+    }
+
+    .map-lists {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        align-items: start;
+    }
+
+    #map-status {
+        margin-top: 0;
+    }
+}
+
 @media (max-width: 768px) {
     #travel-map {
         height: 62vh;

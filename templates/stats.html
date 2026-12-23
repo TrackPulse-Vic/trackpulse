@@ -85,7 +85,9 @@
 
     <section class="stat-box">
         <h2>Every day</h2>
+        <div class="stat-calendars">
         {% for calendar in stats.calendars %}
+        <div>
         <h3>{{ calendar.year }}</h3>
         <div class="stat-calendar-scroll" tabindex="0" role="group" aria-label="{{ calendar.year }}">
             <div class="stat-calendar">
@@ -102,7 +104,9 @@
                 {% endfor %}
             </div>
         </div>
+        </div>
         {% endfor %}
+        </div>
         <p class="stat-key">Fewer trips {% for level in range(1, 6) %}<i class="level-{{ level }}"></i>{% endfor %} More trips</p>
     </section>
 
