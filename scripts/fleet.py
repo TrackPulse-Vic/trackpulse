@@ -1,11 +1,12 @@
-'''Works out which Victorian trains someone has ridden, from datalists/trainsets.csv and their logs.'''
+'''Works out which Victorian trains and trams someone has ridden, from the lists in datalists and their logs.'''
 import csv
 from collections import Counter, defaultdict
 
-TRAINSETS = 'datalists/trainsets.csv'
+from scripts.trainset import TRAINSETS, readTrams
 
 # the regular passenger trains, these make up the total
 MAIN_TYPES = ["X'Trapolis 100", "X'Trapolis 2.0", 'HCMT', 'Siemens Nexas', 'EDI Comeng', 'Alstom Comeng', 'VLocity', 'Sprinter', 'N Class']
+TRAM_TYPES = ['W-Class', 'Z-Class', 'A-Class', 'B-Class', 'C-Class', 'C2-Class', 'D-Class', 'E-Class', 'G-Class']
 # trains nobody can ride
 WORK_TYPES = {'Infrastructure evaluation vehicle', 'Overhead inspection carriage', 'Track evaluation vehicle'}
 RUNNING = {'in service', 'operational'}
@@ -21,6 +22,10 @@ def _typeName(name):
     return 'VLocity' if name.lower() == 'vlocity' else name
 
 
+def _isRunning(status):
+    return status.lower().replace('-', ' ') in RUNNING
+
+
 def readFleet(path=TRAINSETS):
     '''Every set as {type: {carriages: {'number', 'status', 'running'}}}.'''
     fleet = defaultdict(dict)
@@ -31,10 +36,18 @@ def readFleet(path=TRAINSETS):
             carriages, trainType, status = _carriages(row[0]), _typeName(row[6]), row[3].strip()
             if not carriages or not trainType or trainType in WORK_TYPES:
                 continue
-            running = status.lower().replace('-', ' ') in RUNNING
+            running = _isRunning(status)
             # a few sets are listed twice
             if carriages not in fleet[trainType] or running:
                 fleet[trainType][carriages] = {'number': row[0].strip().strip('-'), 'status': status, 'running': running}
+    return fleet
+
+
+def readTramFleet():
+    '''The same as readFleet, for trams'''
+    fleet = defaultdict(dict)
+    for number, tramType, status in readTrams():
+        fleet[tramType][(number,)] = {'number': number, 'status': status, 'running': _isRunning(status)}
     return fleet
 
 
@@ -49,9 +62,10 @@ def _findSets(sets, carriages):
     ]
 
 
-def fleetChecklist(fleet, trains):
+def fleetChecklist(fleet, trains, mainTypes=MAIN_TYPES, uniqueNumbers=False):
     '''
     fleet is from readFleet, trains is the (number, type) of each logged trip.
+    mainTypes make up the total. uniqueNumbers is for when no two types share a number.
     '''
     trips = defaultdict(Counter)
     unmatched = Counter()
@@ -61,8 +75,8 @@ def fleetChecklist(fleet, trains):
         if not carriages or carriages == ('UNKNOWN',):
             continue
         found = _findSets(fleet.get(trainType, {}), carriages)
-        if not found and len(carriages) > 1:
-            # logged as the wrong type, a full set number is still clear enough
+        if not found and (len(carriages) > 1 or uniqueNumbers):
+            # logged as the wrong type, a full set number or a unique one is still clear enough
             trainType = next((name for name, sets in fleet.items() if carriages in sets), trainType)
             found = [carriages] if carriages in fleet.get(trainType, {}) else []
         for match in found:
@@ -88,14 +102,14 @@ def fleetChecklist(fleet, trains):
             elif count:
                 extra.append(item)
         if running or extra:
-            groups['main' if trainType in MAIN_TYPES else 'other'].append({
+            groups['main' if trainType in mainTypes else 'other'].append({
                 'type': trainType,
                 'trains': running,
                 'extra': extra,
                 'ridden': sum(1 for item in running if item['trips']),
             })
 
-    groups['main'].sort(key=lambda group: MAIN_TYPES.index(group['type']))
+    groups['main'].sort(key=lambda group: mainTypes.index(group['type']))
     groups['other'].sort(key=lambda group: group['type'])
     return {
         **groups,

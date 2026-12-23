@@ -1,25 +1,73 @@
 import csv
+import io
+import os
+
 import requests
 
-def updatesetlist(url='https://victorianrailphotos.com/api/trainsets.csv'):
-    try:
-        response = requests.get(url)
-        response.raise_for_status()
-        with open('datalists/trainsets.csv', 'w', newline='', encoding='utf-8') as file:
-            file.write(response.text)
-        print("Trainsets updated successfully.")
-    except requests.RequestException as e:
-        print(f"Error fetching trainsets: {e}")
+TRAINSETS = 'datalists/trainsets.csv'
+TRAMSETS = 'datalists/tramsets.csv'
 
-def updatesetlistTram(url='https://victorianrailphotos.com/api/tramsets.csv'):
+
+def tramType(name):
+    '''B2-Class, B2 and B2 Class are all B-Class. C2 is the only one that's kept separate.'''
+    name = (name or '').strip().upper()
+    return 'C2-Class' if name.startswith('C2') else f'{name[:1]}-Class'
+
+
+def parseTrams(text):
+    '''
+    Every (number, type, status) in the tram list. The number is either on its own with the type
+    in the next column, or has the type in front of it like B2.2003.
+    '''
+    trams = []
+    for row in csv.reader(io.StringIO(text.lstrip('\ufeff'))):
+        if len(row) < 6:
+            continue
+        first, status = row[0].strip(), row[5].strip()
+        if first.isdigit() and row[1].strip():
+            trams.append((first, tramType(row[1]), status))
+        elif first.count('.') == 1:
+            trams.append((first.split('.')[1], tramType(first), row[4].strip()))
+    return trams
+
+
+def readTrams(path=TRAMSETS):
+    with open(path, newline='', encoding='utf-8-sig') as file:
+        return parseTrams(file.read())
+
+
+def parseTrains(text):
+    return [row for row in csv.reader(io.StringIO(text.lstrip('\ufeff'))) if len(row) >= 7 and row[0] and row[6]]
+
+
+def updateList(path, url, parse):
+    '''Download a list, keeping the old one if the new one is blank or missing most of the vehicles'''
     try:
-        response = requests.get(url)
+        response = requests.get(url, timeout=20)
         response.raise_for_status()
-        with open('datalists/tramsets.csv', 'w', newline='', encoding='utf-8') as file:
-            file.write(response.text)
-        print("Tramsets updated successfully.")
-    except requests.RequestException as e:
-        print(f"Error fetching tramsets: {e}")
+        new = len(parse(response.content.decode('utf-8-sig')))
+        try:
+            with open(path, newline='', encoding='utf-8-sig') as file:
+                old = len(parse(file.read()))
+        except FileNotFoundError:
+            old = 0
+        if new < max(10, old / 2):
+            print(f'Kept the old {path}, the new one only has {new} vehicles instead of {old}')
+            return False
+        with open(path + '.new', 'wb') as file:
+            file.write(response.content)
+        os.replace(path + '.new', path)
+        print(f'Updated {path}')
+        return True
+    except (requests.RequestException, OSError, ValueError, csv.Error) as e:
+        print(f'Error updating {path}: {e}')
+        return False
+
+
+def updateLists():
+    updateList(TRAINSETS, 'https://victorianrailphotos.com/api/trainsets.csv', parseTrains)
+    updateList(TRAMSETS, 'https://victorianrailphotos.com/api/tramsets.csv', parseTrams)
+
 
 def setNumber(input_str):
     '''
@@ -38,27 +86,6 @@ def setNumber(input_str):
             if vehicle_type == 'Vlocity':
                 vehicle_type = 'VLocity'
             return set_str[0], vehicle_type
-    return None, None
-
-def setNumberTram(input_str):   
-    '''
-    Determine the set number and type from the inputted tram number.
-    '''   
-    all_sets = []
-    with open('datalists/tramsets.csv', mode='r', newline='') as file:
-        reader = csv.reader(file)
-        for row in reader:
-            all_sets.append(row)
-    
-    for set_str in all_sets:
-        temp = set_str[0].split('.')
-        if input_str in temp:
-            set_type, number = set_str[0].split('.')
-            if set_type == 'C2':
-                set_type = 'C2 Class'
-            else:
-                set_type = set_type[:1] + ' Class'
-            return number, set_type
     return None, None
 
 def findSets(input_str):
@@ -86,20 +113,7 @@ def findTramSets(input_str):
     Return every (tram number, type) matching the inputted tram number.
     '''
     input_str = (input_str or '').strip()
-    if not input_str:
-        return []
-    matches = []
-    with open('datalists/tramsets.csv', mode='r', newline='') as file:
-        for row in csv.reader(file):
-            if not row or row[0].count('.') != 1:
-                continue
-            set_type, number = row[0].split('.')
-            if input_str not in (set_type, number):
-                continue
-            set_type = 'C2 Class' if set_type == 'C2' else set_type[:1] + ' Class'
-            if (number, set_type) not in matches:
-                matches.append((number, set_type))
-    return matches
+    return list(dict.fromkeys((number, name) for number, name, _ in readTrams() if number == input_str))
 
 
 def sydneyTrainType(setNumber):

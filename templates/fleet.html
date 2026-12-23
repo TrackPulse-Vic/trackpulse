@@ -9,11 +9,11 @@
     <meta charset="utf-8">
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='icons/logos/favicon.ico') }}">
 </head>
-{% macro trainList(trains, showStatus=False) %}
+{% macro trainList(trains, showStatus=False, tram=False) %}
 <ul class="fleet-trains">
     {% for train in trains %}
     <li data-ridden="{{ 'yes' if train.trips else 'no' }}">
-        <a href="{{ url_for('trainPage', mode='victrain', vehicle=train.vehicle) }}" title="{{ train.number }}">
+        <a {% if not tram %}href="{{ url_for('trainPage', mode='victrain', vehicle=train.vehicle) }}"{% elif train.trips %}href="{{ url_for('viewLogPage', table='true', mode='victram', number=train.number) }}"{% endif %} title="{{ train.number }}">
             <span>{{ '✓ ' if train.trips }}{{ train.label }}</span>
             <small>{% if train.trips %}{{ train.trips }} trip{{ '' if train.trips == 1 else 's' }}{% else %}Not yet{% endif %}{% if showStatus and train.status %}, {{ train.status|lower }}{% endif %}</small>
         </a>
@@ -21,7 +21,7 @@
     {% endfor %}
 </ul>
 {% endmacro %}
-{% macro fleetGroup(group) %}
+{% macro fleetGroup(group, tram=False) %}
 <details class="fleet-group">
     <summary>
         <span class="fleet-name">{{ group.type }}</span>
@@ -30,12 +30,12 @@
         <progress value="{{ group.ridden }}" max="{{ group.trains|length }}" aria-label="{{ group.type }} ridden"></progress>
         {% endif %}
     </summary>
-    {{ trainList(group.trains) }}
+    {{ trainList(group.trains, tram=tram) }}
     <p class="fleet-empty" hidden>None</p>
     {% if group.extra %}
     <div class="fleet-extra">
         <h3>Also ridden</h3>
-        {{ trainList(group.extra, showStatus=True) }}
+        {{ trainList(group.extra, showStatus=True, tram=tram) }}
     </div>
     {% endif %}
 </details>
@@ -56,11 +56,16 @@
     <p>These don't count towards the total</p>
     {% for group in checklist.other %}{{ fleetGroup(group) }}{% endfor %}
 
-    {% if checklist.unmatched %}
+    <h2>Trams</h2>
+    <p>You've been on {{ trams.ridden }} of {{ trams.total }} Melbourne trams</p>
+    {% for group in trams.main %}{{ fleetGroup(group, tram=True) }}{% endfor %}
+
+    {% set unmatched = checklist.unmatched + trams.unmatched %}
+    {% if unmatched %}
     <details class="fleet-group">
         <summary>Not on the list</summary>
         <ul>
-            {% for train, trips in checklist.unmatched %}
+            {% for train, trips in unmatched %}
             <li>{{ train }}, {{ trips }} trip{{ '' if trips == 1 else 's' }}</li>
             {% endfor %}
         </ul>
