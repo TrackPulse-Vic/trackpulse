@@ -22,8 +22,9 @@ html, body {
 }
 
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
     .map {
-        height: calc(100vh - 70px);
+        height: auto;
+        bottom: calc(60px + env(safe-area-inset-bottom));
     }
 }

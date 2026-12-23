@@ -88,3 +88,45 @@
     padding: 0;
     accent-color: #fff;
 }
+
+@media (max-width: 768px) {
+    #travel-map {
+        height: 62vh;
+        height: 62svh;
+        border-radius: 12px;
+    }
+
+    #map-status {
+        margin: 0 0 12px;
+        text-align: center;
+    }
+
+    .map-views {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .map-views button,
+    .map-views select {
+        width: 100%;
+        min-height: 46px;
+        border-radius: 10px;
+        text-align: center;
+    }
+
+    #heat-legend {
+        grid-column: 1 / -1;
+        gap: 4px 10px;
+        margin: 0;
+        font-size: 13px;
+    }
+
+    #replay-day {
+        height: 36px;
+    }
+
+    #busiest summary,
+    #unmatched summary {
+        padding: 12px 0;
+    }
+}
