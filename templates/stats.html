@@ -2,133 +2,157 @@
 <html lang="en">
 <head>
     {% include 'google-analytics.html' %}
-    <title>Statistics</title>
+    <title>Stats - TrackPulse</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/stats.css') }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="utf-8">
     <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
-    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-
+{% set stationWord = 'Stations' if stats.onlyTrains else 'Stops' %}
+{% set vehicleWord = 'Trains' if stats.onlyTrains else 'Vehicles' %}
+{% macro tile(name, value, detail='') %}
+<div class="stat-tile">
+    <span>{{ name }}</span>
+    <strong>{{ value }}</strong>
+    {% if detail %}<small>{{ detail }}</small>{% endif %}
+</div>
+{% endmacro %}
+{% macro columns(title, bars) %}
+<section class="stat-box">
+    <h2>{{ title }}</h2>
+    <ol class="stat-columns">
+        {% for bar in bars %}
+        <li>
+            <span>{{ bar.count or '' }}</span>
+            <i style="height: {{ bar.size * 1.4 }}px"></i>
+            <small>{{ bar.label }}</small>
+        </li>
+        {% endfor %}
+    </ol>
+</section>
+{% endmacro %}
 <body>
     {% include 'navbar.html' %}
-    <h1>Log Statistics</h1>
-    <div class="box-div">
-        <div class="chart-container">
-            <canvas id="freqChart" style="width:100%; height:400px;"></canvas>
-        </div>
+    <h1>Stats</h1>
 
-        <table border="1">
-            <tr><th>{{ stat.title() }}</th><th>Count</th></tr>
-            {% for label in full_labels %}
-                    <tr><td>{{ label }}</td><td>{{ full_values[loop.index0] }}</td></tr>
+    <form class="stat-filters" action="{{ url_for('statsPage') }}" method="get">
+        <select name="mode" aria-label="Mode">
+            {% for option in modes %}
+            <option value="{{ option }}" {{ 'selected' if option == mode }}>{{ display_mode_name(option) }}</option>
             {% endfor %}
-        </table>
+        </select>
+        <select name="year" aria-label="Year">
+            <option value="">All years</option>
+            {% for option in stats.years %}
+            <option value="{{ option }}" {{ 'selected' if option == stats.year }}>{{ option }}</option>
+            {% endfor %}
+        </select>
+        <noscript><button>Show</button></noscript>
+    </form>
 
-        <script>
-        window.addEventListener('load', () => {
-        const labels = {{ truncated_labels | tojson }};
-        const values = {{ truncated_values | tojson }};
+    {% if not stats.trips %}
+    <p>No trips yet. <a href="{{ url_for('dashboardPage') }}">Log one</a></p>
+    {% else %}
+    <div class="stat-tiles">
+        {{ tile('Trips', '{:,}'.format(stats.trips)) }}
+        {{ tile('Days out', '{:,}'.format(stats.days)) }}
+        {% if stats.km %}{{ tile('Distance', '{:,.0f} km'.format(stats.km), stats.around) }}{% endif %}
+        {% for name, key in [(stationWord, 'station'), ('Lines', 'line'), (vehicleWord, 'number')] %}
+        {{ tile(name, '{:,}'.format(stats.totals[key]), '{:,} new'.format(stats.new[key]) if stats.new else '') }}
+        {% endfor %}
+    </div>
+    {% if stats.km %}<p class="stat-note">Distance only counts Victorian trains.</p>{% endif %}
 
-        let data = labels.map((label, i) => ({ label, value: values[i] }));
-        data.sort((a, b) => b.value - a.value);
-        const sortedLabels = data.map(item => item.label);
-        const sortedValues = data.map(item => item.value);
+    <section class="stat-box">
+        <h2>Records</h2>
+        <div class="stat-records">
+            {% for name, value, detail, date in stats.records %}
+            <div>
+                <span>{{ name }}</span>
+                <strong>{{ value }}</strong>
+                {% if date %}<a href="{{ url_for('viewLogPage', table='true', mode=mode, date=date) }}">{{ detail }}</a>
+                {% else %}<small>{{ detail }}</small>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </section>
 
-        const colourMap = {
-            "Lilydale": "#00518b",
-            "Belgrave": "#00518b",
-            "Alamein": "#00518b",
-            "Glen Waverley": "#00518b",
-            "Pakenham": "#00a8e4",
-            "Cranbourne": "#00a8e4",
-            "Frankston": "#009646",
-            "Stony Point": "#009646",
-            "Sandringham": "#f07fb3",
-            "Werribee": "#009646",
-            "Williamstown": "#009646",
-            "Sunbury": "#00a8e4",
-            "Upfield": "#fcb919",
-            "Craigieburn": "#fcb919",
-            "Hurstbridge": "#d0222f",
-            "Mernda": "#d0222f",
-            'Flemington Racecourse': '#929598',
-            'Albury': '#7d4099',
-            'Bairnsdale': '#7d4099',
-            'Traralgon': '#7d4099',
-            'Warrnambool': '#7d4099',
-            'Geelong': '#7d4099',
-            "Ararat": '#7d4099',
-            "Ballarat": '#7d4099',
-            'Maryborough': '#7d4099',
-            'Swan Hill': '#7d4099',
-            'Bendigo': '#7d4099',
-            'Echuca': '#7d4099',
-            'Seymour': '#7d4099',
-            'Shepparton': '#7d4099',
+    <section class="stat-box">
+        <h2>Every day</h2>
+        {% for calendar in stats.calendars %}
+        <h3>{{ calendar.year }}</h3>
+        <div class="stat-calendar-scroll" tabindex="0" role="group" aria-label="{{ calendar.year }}">
+            <div class="stat-calendar">
+                {% for month in calendar.months %}
+                <small style="grid-column: {{ month.week }} / span 4">{{ month.name }}</small>
+                {% endfor %}
+                {% for cell in calendar.cells %}
+                {% if cell.trips %}
+                {% set label = cell.name ~ ', ' ~ cell.trips ~ ' trip' ~ ('' if cell.trips == 1 else 's') %}
+                <a class="level-{{ cell.level }}" style="grid-area: {{ cell.day + 1 }} / {{ cell.week }}" title="{{ label }}" aria-label="{{ label }}" href="{{ url_for('viewLogPage', table='true', mode=mode, date=cell.date) }}"></a>
+                {% else %}
+                <i style="grid-area: {{ cell.day + 1 }} / {{ cell.week }}"></i>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+        <p class="stat-key">Fewer trips {% for level in range(1, 6) %}<i class="level-{{ level }}"></i>{% endfor %} More trips</p>
+    </section>
 
-            'Metro Trains Melbourne': '#0073cf',
-            'V/Line': '#753f98',
-            'Mckenzies Tourist Service': '#f7eaca',
-            'Kinetic': '#54c0e8',
-            'Ventura': '#003e5f',
+    <div class="stat-pair">
+        {% if not stats.year and stats.byYear|length > 1 %}{{ columns('Trips by year', stats.byYear) }}{% endif %}
+        {{ columns('Trips by month', stats.months) }}
+        {{ columns('Trips by day', stats.weekdays) }}
+    </div>
 
-            'Sydney Trains': '#ed6601',
-            'NSW TrainLink': '#ed6601',
-            'Sydney Metro': '#0e8489',
-        };
+    <section class="stat-box" id="top">
+        <h2>Most used</h2>
+        <div class="stat-tabs">
+            {% for name, key in [('Lines', 'line'), (stationWord, 'station'), (vehicleWord, 'number'), ('Types', 'type'), ('Trips', 'trip'), ('Operators', 'operator')] %}
+            <button type="button" data-list="{{ key }}" aria-pressed="{{ 'true' if key == list else 'false' }}">{{ name }}</button>
+            {% endfor %}
+        </div>
+        {% for key, rows in stats.lists.items() %}
+        <div data-rows="{{ key }}" {{ 'hidden' if key != list }}>
+            {% if rows %}
+            <ol class="stat-list">
+                {% for row in rows %}
+                <li {{ 'hidden' if loop.index > 10 }}>
+                    <span>{{ row.label }}</span>
+                    <b>{{ row.count }}</b>
+                    <i style="width: {{ row.size }}%; {% if colours.get(row.label) and key in ('line', 'operator') %}background: {{ colours[row.label] }}{% endif %}"></i>
+                </li>
+                {% endfor %}
+            </ol>
+            {% if rows|length > 10 %}<button type="button" class="stat-more">Show all {{ rows|length }}</button>{% endif %}
+            {% else %}
+            <p>Nothing here</p>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
 
-        const backgroundColors = sortedLabels.map((lbl, i) => {
-            return colourMap[lbl] || '#6b6b6b';
+    <script>
+        const filters = document.querySelector('.stat-filters');
+        filters.addEventListener('change', () => filters.requestSubmit());
+
+        document.querySelectorAll('.stat-tabs button').forEach((button) => {
+            button.addEventListener('click', () => {
+                document.querySelectorAll('.stat-tabs button').forEach((other) => other.setAttribute('aria-pressed', other === button));
+                document.querySelectorAll('[data-rows]').forEach((rows) => rows.hidden = rows.dataset.rows !== button.dataset.list);
+            });
         });
 
-        const borderColors = backgroundColors.map(c => c);
-
-        const ctx = document.getElementById('freqChart').getContext('2d');
-        new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: sortedLabels,
-                datasets: [{
-                    label: 'Count',
-                    data: sortedValues,
-                    backgroundColor: backgroundColors,
-                    borderColor: borderColors,
-                    borderWidth: 1,
-                    borderRadius: 6,
-                    maxBarThickness: 48
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#2e2e2e',
-                        titleColor: '#ffffff',
-                        bodyColor: '#ffffff',
-                        borderColor: 'rgba(255,255,255,0.08)',
-                        borderWidth: 1,
-                        callbacks: {
-                            label: ctx => `${ctx.label}: ${ctx.raw}`
-                        }
-                    }
-                },
-                scales: {
-                    x: {
-                        ticks: { color: '#cfcfcf' },
-                        grid: { color: 'transparent' }
-                    },
-                    y: {
-                        beginAtZero: true,
-                        ticks: { color: '#cfcfcf', stepSize: 1 },
-                        grid: { color: 'rgba(255,255,255,0.04)' }
-                    }
-                }
-            }
-        });
+        document.querySelectorAll('.stat-more').forEach((button) => {
+            button.addEventListener('click', () => {
+                button.parentElement.querySelectorAll('li[hidden]').forEach((row) => row.hidden = false);
+                button.remove();
+            });
         });
     </script>
-    </div>
+    {% include 'footer.html' %}
 </body>
 </html>

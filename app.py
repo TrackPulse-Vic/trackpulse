@@ -23,6 +23,7 @@ from scripts.liveTrip import LiveTripError, findLiveTrip
 from scripts.log import getOperator, logTrip
 from scripts.map.main import getVehiclePositions
 from scripts.reader import countLogs, deleteLog, getLogs, updateLog
+from scripts.stats import makeStats
 from scripts.timetable import getNetwork, updateTimetable
 from scripts.trainNetwork import travelledNetwork
 from scripts.trainset import findSets, findTramSets, trainInfo
@@ -410,67 +411,38 @@ def profilePrivacy():
     return redirect(url_for('profilePage', user_id=user['id'], message=message))
 
 
+# line and operator colours for the stats page
+STATS_COLOURS = {
+    **lineColors['victrain'],
+    'Metro Trains Melbourne': '#0073cf',
+    'V/Line': '#753f98',
+    'Mckenzies Tourist Service': '#f7eaca',
+    'Kinetic': '#54c0e8',
+    'Ventura': '#003e5f',
+    'Sydney Trains': '#ed6601',
+    'NSW TrainLink': '#ed6601',
+    'Sydney Metro': '#0e8489',
+}
+
+
 @app.route('/stats')
 def statsPage():
     if not session.get("user"):
         return redirect('/login')
-    
-    if not request.args.get('stat'):
-        return render_template('statsselector.html', modes=MODES, selectedMode=request.args.get('mode', None))
-        
-    mode = request.args.get('mode', None)
-    stat = request.args.get('stat', None)
-    display = request.args.get('display', None)
-    truncate = request.args.get('truncate', None)
-    
-    if mode == 'All':
-        mode = None
-        
-    logs = getLogs(user=session.get('user')['userinfo']['sub'], mode=mode)
-    
-    collumMappings = {
-        'line': 7,
-        'start': 8,
-        'end': 9,
-        'number': 5,
-        'type': 6,
-        'date': 3,
-        'operator': 4,
-    }
-    
-    lines = []
-    for log in logs:
-        if stat =='station':
-            lines.append(log[collumMappings['start']])
-            lines.append(log[collumMappings['end']])
-        else:
-            lines.append(log[collumMappings[stat]])
-    lineFrequency = Counter(lines)
-
-    sorted_items = sorted(lineFrequency.items(), key=lambda x: x[1], reverse=True)
-    fullLabels = [item[0] for item in sorted_items]
-    fullValues = [item[1] for item in sorted_items]
-    
-    if truncate and truncate.isdigit():
-        truncate = int(truncate)
-        if truncate > 0:
-            # Sort by frequency descending
-            sorted_items = sorted(lineFrequency.items(), key=lambda x: x[1], reverse=True)
-            top_items = sorted_items[:truncate]
-            other_sum = sum(freq for _, freq in sorted_items[truncate:])
-            truncatedLabels = [item[0] for item in top_items]
-            truncatedValues = [item[1] for item in top_items]
-            # if other_sum > 0:
-            #     truncatedLabels.append('Other')
-            #     truncatedValues.append(other_sum)
-        else:
-            truncatedLabels = fullLabels
-            truncatedValues = fullValues
-    else:
-        truncatedLabels = fullLabels
-        truncatedValues = fullValues
-
-    return render_template('stats.html', full_labels=fullLabels, full_values=fullValues, truncated_labels=truncatedLabels, truncated_values=truncatedValues, stat=stat)
+    logs = getLogs(user=session.get('user')['userinfo']['sub'])
+    used = {log[2] for log in logs}
+    modes = ['All'] + [mode for mode in MODE_DISPLAY_NAMES if mode in used]
+    mode = request.args.get('mode')
+    if mode not in modes:
+        mode = 'All'
+    if mode != 'All':
+        logs = [log for log in logs if log[2] == mode]
+    updateTimetable()
+    stats = makeStats(logs, getNetwork(), request.args.get('year', type=int))
+    topList = request.args.get('stat')
+    if topList not in stats['lists']:
+        topList = 'line'
+    return render_template('stats.html', stats=stats, modes=modes, mode=mode, list=topList, colours=STATS_COLOURS)
 
 @app.route('/log')
 def logPage():
