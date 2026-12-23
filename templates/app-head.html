@@ -1,11 +1,20 @@
 <link rel="manifest" href="{{ url_for('static', filename='icons/logos/manifest.json') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/logos/apple-icon-180x180.png') }}">
 <meta name="theme-color" content="#000000">
+<meta name="account" content="{{ account_id }}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TrackPulse">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="{{ url_for('static', filename='js/trip-queue.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 <script>
+    // this can happen before app.js has loaded
+    window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        window.installPrompt = event;
+        window.dispatchEvent(new Event('installready'));
+    });
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', async () => {
             try {
@@ -13,7 +22,7 @@
                 for (const old of await navigator.serviceWorker.getRegistrations()) {
                     if (new URL(old.scope).pathname !== '/') await old.unregister();
                 }
-                await navigator.serviceWorker.register("{{ url_for('serviceWorker') }}");
+                await navigator.serviceWorker.register("{{ url_for('serviceWorker') }}", { updateViaCache: 'none' });
             } catch (error) {
                 console.error('Service worker failed:', error);
             }

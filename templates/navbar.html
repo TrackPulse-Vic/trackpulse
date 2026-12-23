@@ -10,6 +10,7 @@
       <li><a href="{{ url_for('travelMapPage') }}"><i class="fa-solid fa-map"></i> My Map</a></li>
       <li><a href="{{ url_for('fleetPage') }}"><i class="fa-solid fa-train"></i> Fleet</a></li>
       <li><a href="{{ url_for('ownProfilePage') }}"><i class="fa-solid fa-user"></i> Profile</a></li>
+      <li class="install-app" hidden><button type="button"><i class="fa-solid fa-download"></i> Install app</button></li>
       <!-- <li><a href="{{ url_for('convertPage') }}"><i class="fa-solid fa-arrows-spin"></i> Convert from Discord bot</a></li> -->
       <li><a href="{{ url_for('logout') }}"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</a></li>
   </ul>
@@ -30,6 +31,7 @@
   <a href="{{ url_for('ownProfilePage') }}">{{ icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6') }}Profile</a>
   <a href="{{ url_for('convertPage') }}">{{ icon('M12 3v12M7 10l5 5 5-5M4 20h16') }}Import/Export</a>
   <a href="{{ url_for('mainPage') }}?src=nav">{{ icon('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01') }}About</a>
+  <div class="install-app" hidden><button type="button">{{ icon('M7 3h10v18H7zM12 8v6M9.5 11.5 12 14l2.5-2.5') }}Install app</button></div>
   <a href="{{ url_for('logout') }}">{{ icon('M9 4H4v16h5M15 8l4 4-4 4M19 12H9') }}Log out</a>
   <form method="dialog"><button>Close</button></form>
 </dialog>

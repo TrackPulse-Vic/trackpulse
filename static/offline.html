@@ -7,13 +7,28 @@
     <meta name="theme-color" content="#000000">
     <style>
         body { display: grid; place-content: center; min-height: 100vh; min-height: 100svh; margin: 0; padding: 20px; box-sizing: border-box; background: #000; color: #fff; font-family: "Noto Sans", sans-serif; text-align: center; }
+        nav { display: grid; gap: 10px; margin-top: 24px; }
+        a { padding: 14px 28px; border: 1px solid #555; border-radius: 10px; color: inherit; text-decoration: none; }
         button { min-height: 48px; padding: 0 28px; border: 0; border-radius: 10px; background: #fff; color: #111; font: inherit; font-weight: bold; }
     </style>
 </head>
 <body>
     <h1>No signal</h1>
-    <p>TrackPulse needs internet to load this page.</p>
+    <p>This page isn't saved on your phone.</p>
     <p><button type="button" onclick="location.reload()">Try again</button></p>
-    <script>addEventListener('online', () => location.reload())</script>
+    <nav hidden>
+        <a href="/log?mode=victrain">Log a trip</a>
+        <a href="/view?table=true">Logs</a>
+        <a href="/dashboard">Dashboard</a>
+        <a href="/travelmap">Map</a>
+    </nav>
+    <script>
+        addEventListener('online', () => location.reload())
+        // only show pages that will open
+        const links = [...document.querySelectorAll('nav a')]
+        Promise.all(links.map(async link => {
+            if (!await caches.match(link.href, { ignoreVary: true })) link.remove()
+        })).then(() => { document.querySelector('nav').hidden = !document.querySelector('nav a') })
+    </script>
 </body>
 </html>

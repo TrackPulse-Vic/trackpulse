@@ -14,7 +14,10 @@ def ensureTimeColumns(conn):
                     raise
     conn.commit()
 
-def logTrip(user, mode, date, vehicleNumber, vehicleType, start, end, line, operator, note, tags, start_time=None, end_time=None):
+def logTrip(user, mode, date, vehicleNumber, vehicleType, start, end, line, operator, note, tags, start_time=None, end_time=None, trip_key=None):
+    '''
+    Returns the log id, or False if it failed. Sending the same trip_key again returns the first log instead of adding another.
+    '''
     try:
         conn = sqlite3.connect('databases/logs.db')
         cursor = conn.cursor()
@@ -38,13 +41,30 @@ def logTrip(user, mode, date, vehicleNumber, vehicleType, start, end, line, oper
             )
         ''')
         ensureTimeColumns(conn)
+        if trip_key:
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS sent_trips (
+                    userid TEXT NOT NULL,
+                    trip_key TEXT NOT NULL,
+                    log_id INTEGER,
+                    PRIMARY KEY (userid, trip_key)
+                )
+            ''')
+            # saved together with the log below, so it's either both or neither
+            cursor.execute('INSERT OR IGNORE INTO sent_trips (userid, trip_key) VALUES (?, ?)', (user, trip_key))
+            if cursor.rowcount == 0:
+                cursor.execute('SELECT log_id FROM sent_trips WHERE userid=? AND trip_key=?', (user, trip_key))
+                return cursor.fetchone()[0]
         
         cursor.execute('''
             INSERT INTO logs (userid, mode, date, operator, number, type, route, start, end, notes, tags, start_time, end_time)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (user, mode, date, operator, vehicleNumber, vehicleType, line, start, end, note, tags, start_time, end_time))
+        log_id = cursor.lastrowid
+        if trip_key:
+            cursor.execute('UPDATE sent_trips SET log_id=? WHERE userid=? AND trip_key=?', (log_id, user, trip_key))
         conn.commit()
-        return cursor.lastrowid
+        return log_id
     except Exception as e:
         print(f"Error adding trip to Database: {e}")
         return False

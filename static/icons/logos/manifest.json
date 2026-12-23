@@ -3,11 +3,12 @@
   "background_color": "#000000",
   "orientation": "portrait",
   "display": "standalone",
-  "display_override": [
-    "window-controls-overlay"
-  ],
+  "scope": "/",
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
   "dir": "auto",
-  "lang": "en-US",
+  "lang": "en-AU",
   "name": "Trackpulse",
   "short_name": "Trackpulse",
   "start_url": "/dashboard",
