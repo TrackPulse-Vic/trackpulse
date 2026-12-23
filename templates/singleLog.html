@@ -6,6 +6,8 @@
         <title>{{ log[0][8] }} to {{ log[0][9] }} - TrackPulse</title>
         <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
         <link rel="stylesheet" href="{{ url_for('static', filename='css/viewer.css') }}">
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/photos.css') }}">
+        <script src="{{ url_for('static', filename='js/photos.js') }}" defer></script>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta charset="utf-8">
         <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='icons/logos/favicon.ico') }}">
@@ -15,7 +17,6 @@
         {% include 'navbar.html' %}
         {% for thing in log %}
             <div class="log-single" style="--accent-color: {{ lineColors.get(thing[2], {}).get(thing[7], '#929598') }};">
-                <!-- <img class="train-image" data-vehicle="{{ thing[5] }}" src="" alt="loading photo..."> -->
                 <div class="log-display">
                     <h1 class="display-route">{{ thing[8] }} to {{ thing[9] }}</h1>
                     <p class="display-date">{{ thing[3] }}</p>
@@ -45,6 +46,7 @@
                 <button class="edit-log edit-btn">Edit</button>
                 <button class="edit-log delete-log" onclick="if(confirm('Are you sure you want to delete this log?')) { fetch('/api/deleteLog', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: '{{ thing[0] }}'}) }).then(r => r.ok ? window.location.href = '/view?message=Log {{thing[0]}} deleted successfully&table=true' : alert('Error')) }">Delete</button>
                 </div>
+            <div class="vehicle-photo" data-gallery data-mode="{{ thing[2] }}" data-number="{{ thing[5] or '' }}" data-type="{{ thing[6] or '' }}"></div>
         {% endfor %}
     <script>
         // Edit form handling for each log entry
@@ -107,53 +109,6 @@
                 });
             });
         }
-        async function fetchAndSetImage(imgElement) {
-            const vehicle = imgElement.getAttribute('data-vehicle');
-            if (!vehicle) return;
-
-            try {
-                const response = await fetch(`https://victorianrailphotos.com/api/photos/${vehicle}?set=true`);
-                const data = await response.json();
-
-                for (const carriage of (data.carriages || [])) {
-                    if (carriage.photos && carriage.photos.length > 0) {
-                        const firstImage = carriage.photos[0];
-                        imgElement.src = firstImage.url;
-                        imgElement.alt = `carriage ${carriage.carriage}`;
-                        return;
-                    }
-                }
-
-                imgElement.style = "display: none;";
-            } catch (error) {
-                console.error(`Error fetching images for vehicle ${vehicle}:`, error);
-                imgElement.style = "display: none;";
-            }
-        }
-
-        function initLazyLoad() {
-            const imageElements = document.querySelectorAll('.train-image');
-
-            if ('IntersectionObserver' in window) {
-                const observer = new IntersectionObserver((entries, obs) => {
-                    for (const entry of entries) {
-                        if (entry.isIntersecting) {
-                            const img = entry.target;
-                            fetchAndSetImage(img);
-                            obs.unobserve(img);
-                        }
-                    }
-                }, {
-                    root: null,
-                    rootMargin: '200px',
-                    threshold: 0.01
-                });
-
-                imageElements.forEach(img => observer.observe(img));
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', initLazyLoad);
         document.addEventListener('DOMContentLoaded', initEditButtons);
         </script>
     </body>

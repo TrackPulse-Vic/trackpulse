@@ -7,6 +7,8 @@
     <title>Train Map</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/photos.css') }}">
+    <script src="{{ url_for('static', filename='js/photos.js') }}" defer></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <!-- Leaflet GPX plugin -->
@@ -49,6 +51,18 @@
 
         var markerLayer = L.layerGroup().addTo(map);
     var gpxLayer = L.layerGroup().addTo(map);
+
+        const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (letter) => `&#${letter.charCodeAt(0)};`);
+        const photoModes = { vline: 'victrain', metro: 'victrain', tram: 'victram', bus: 'vicbus' };
+        const photoHtml = (feed, number) => number && photoModes[feed]
+            ? `<div class="vehicle-photo" data-live data-mode="${photoModes[feed]}" data-number="${escapeHtml(number)}"></div>` : '';
+
+        // photos only load for the popup that's open
+        const fillPhoto = (popup) => {
+            const box = popup.getElement() && popup.getElement().querySelector('.vehicle-photo:empty');
+            if (box) vehiclePhotos.fill(box);
+        };
+        map.on('popupopen', (event) => fillPhoto(event.popup));
 
         // Keep markers between updates to allow smooth transitions
         const trackedMarkers = {};
@@ -132,7 +146,7 @@
                             const popupHtml = [
                                 'Fleet Number: ' + (vehicle.id ?? 'Unknown'),
                                 'Line: ' + lineName,
-                                '<div style="max-width:200px; max-height:150px; overflow:hidden;"><img src="/api/photo/{{ mode }}?number=' + (vehicle.id ?? '') + '" alt="Train Photo" style="width:100%; height:auto;"></div>',
+                                photoHtml(modeForIcons, vehicle.id),
                             ].join('<br>');
 
                             // get an id for the train marker
@@ -150,8 +164,15 @@
                                 // Update existing marker position (will animate due to CSS transition), icon, and popup
                                 const marker = trackedMarkers[idKey];
                                 marker.setLatLng(latlng);
-                                if (marker.getPopup()) marker.setPopupContent(popupHtml);
+                                if (marker.getPopup()) {
+                                    // leave the open popup alone if it hasn't changed, or the photo flashes
+                                    if (marker.popupHtml !== popupHtml) {
+                                        marker.setPopupContent(popupHtml);
+                                        if (marker.isPopupOpen()) fillPhoto(marker.getPopup());
+                                    }
+                                }
                                 else marker.bindPopup(popupHtml);
+                                marker.popupHtml = popupHtml;
                                 // update icon if changed
                                 marker.setIcon(icon);
                                 // Leaflet may recreate the icon DOM when setIcon is called.
@@ -164,6 +185,7 @@
                                 // set initial heading on creation and reapply shortly after DOM attach
                                 applyHeadingToMarker(marker, headingVal);
                                 setTimeout(() => applyHeadingToMarker(marker, headingVal), 50);
+                                marker.popupHtml = popupHtml;
                                 trackedMarkers[idKey] = marker;
                             }
                         });
