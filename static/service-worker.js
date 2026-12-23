@@ -7,7 +7,7 @@ const OFFLINE_PAGE = '/static/offline.html'
 const MAX_PAGES = 40
 const DAY = 24 * 60 * 60 * 1000
 
-const SAVED_PAGES = /^\/(dashboard|log|log\/\d+|view|stats|stats\/[^/]+\/[^/]+|fleet|travelmap|wrapped|user\/\d+)$/
+const SAVED_PAGES = /^\/(dashboard|log|log\/\d+|view|stats|stats\/[^/]+\/[^/]+|fleet|travelmap|wrapped|user\/\d+|@\w+)$/
 const SAVED_DATA = /^\/api\/travelMap$/
 const LIBRARIES = ['unpkg.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net']
 // these only make sense right after something happened

@@ -35,6 +35,10 @@
         .recent-table { width: 100%; margin-top: 10px; }
         .recent-table a { color: inherit; text-decoration: underline; }
         .privacy-status { margin-top: 0; }
+        .username-form { display: flex; gap: 8px; }
+        .box-div .username-form input { flex: 1; min-width: 0; margin: 0; }
+        .box-div .username-form button { flex: none; width: auto; margin: 0; padding-inline: 18px; }
+        .username-help { margin: 8px 0 0; color: #bbb; }
         .share-link { width: 100%; box-sizing: border-box; }
 
         @media (max-width: 768px) {
@@ -62,7 +66,24 @@
     </div>
     {% endif %}
 
+    {% if error %}
+    <div class="box-div">
+        <h3 class="error">{{ error }}</h3>
+    </div>
+    {% endif %}
+
     {% if is_owner %}
+    <div class="box-div">
+        <h2>Username</h2>
+        <form class="username-form" action="{{ url_for('profileUsername') }}" method="post">
+            <input name="username" value="{{ profile.username or '' }}" aria-label="Username" aria-describedby="username-help" maxlength="21" pattern="@?[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or underscores" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+            <button type="submit" class="button">Save</button>
+        </form>
+        <p id="username-help" class="username-help">3 to 20 letters, numbers or underscores.
+            {%- if profile.username %} If you change it, links with your old one stop working. Leave it blank to remove it.
+            {%- else %} It shows on your profile instead of {{ display_name }}.{% endif %}</p>
+    </div>
+
     <div class="box-div">
         <h2>Privacy</h2>
         {% if profile.private %}
@@ -70,8 +91,8 @@
         {% else %}
             <p class="privacy-status"><i class="fa-solid fa-globe"></i> Your profile is <strong>public</strong>. Anyone with the link can see your stats and recent trips (notes are never shown).</p>
             <label for="share-link">Share link:</label>
-            <input id="share-link" class="share-link" type="text" readonly value="{{ url_for('profilePage', user_id=profile.id, _external=True) }}" onclick="this.select()">
-            <button type="button" class="button share-button" data-title="{{ display_name }} on TrackPulse" data-url="{{ url_for('profilePage', user_id=profile.id, _external=True) }}">Share</button>
+            <input id="share-link" class="share-link" type="text" readonly value="{{ profile_url }}" onclick="this.select()">
+            <button type="button" class="button share-button" data-title="{{ display_name }} on TrackPulse" data-url="{{ profile_url }}">Share</button>
         {% endif %}
         <form action="{{ url_for('profilePrivacy') }}" method="post">
             <input type="hidden" name="private" value="{{ 'false' if profile.private else 'true' }}">

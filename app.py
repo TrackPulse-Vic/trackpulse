@@ -28,7 +28,7 @@ from scripts.stats import makeStats
 from scripts.timetable import getNetwork, updateTimetable
 from scripts.trainNetwork import travelledNetwork
 from scripts.trainset import findSets, findTramSets, trainInfo, updateLists
-from scripts.userDBmanager import addUser, getUser, setPrivacy
+from scripts.userDBmanager import UsernameError, addUser, getUser, setPrivacy, setUsername
 from scripts.vrpApi import getPhotos
 from scripts.wrapped import makeWrapped
 
@@ -398,11 +398,19 @@ def dashboardPage():
     return render_template('dashboard.html', session=session.get("user"), dashboard=dashboard_data, lineColors=lineColors, wrappedYear=wrappedYear)
 
 def profile_display_name(user):
+    if user.get('username'):
+        return user['username']
     name = (user.get('name') or '').strip()
     # auth0 uses the email as the name for password accounts, never show that publicly
     if not name or '@' in name:
         return f"TrackPulse user #{user['id']}"
     return name
+
+
+def profile_link(user, **values):
+    if user.get('username'):
+        return url_for('profilePage', username=user['username'], **values)
+    return url_for('profilePage', user_id=user['id'], **values)
 
 
 def current_profile_user():
@@ -423,18 +431,23 @@ def ownProfilePage():
     if not session.get("user"):
         return redirect('/login')
     user = current_profile_user()
-    return redirect(url_for('profilePage', user_id=user['id']))
+    return redirect(profile_link(user))
 
 
 @app.route('/user/<int:user_id>')
-def profilePage(user_id):
-    user = getUser(user_id=user_id)
+@app.route('/@<username>')
+def profilePage(user_id=None, username=None):
+    user = getUser(user_id=user_id, username=username)
     viewer = current_profile_user()
     is_owner = viewer is not None and user is not None and viewer['id'] == user['id']
 
     # private and missing profiles look the same so ids can't be probed
     if user is None or (user['private'] and not is_owner):
         return render_template('custommessage.html', message="This profile is private"), 404
+
+    # links from before they picked a username
+    if username is None and user['username']:
+        return redirect(profile_link(user, **request.args))
 
     logs = getLogs(user=user['sub'])
     profile_data = build_dashboard_data(logs)
@@ -445,7 +458,9 @@ def profilePage(user_id):
         dashboard=profile_data,
         lineColors=lineColors,
         is_owner=is_owner,
+        profile_url=profile_link(user, _external=True),
         message=request.args.get('message'),
+        error=request.args.get('error'),
     )
 
 
@@ -457,7 +472,20 @@ def profilePrivacy():
     private = request.form.get('private') == 'true'
     setPrivacy(user['sub'], private)
     message = 'Your profile is now private.' if private else 'Your profile is now public.'
-    return redirect(url_for('profilePage', user_id=user['id'], message=message))
+    return redirect(profile_link(user, message=message))
+
+
+@app.route('/profile/username', methods=['POST'])
+def profileUsername():
+    if not session.get("user"):
+        return redirect('/login')
+    user = current_profile_user()
+    try:
+        setUsername(user['sub'], request.form.get('username', ''))
+    except UsernameError as error:
+        return redirect(profile_link(user, error=str(error)))
+    user = current_profile_user()
+    return redirect(profile_link(user, message='Username saved.' if user['username'] else 'Username removed.'))
 
 
 # line and operator colours for the stats page
