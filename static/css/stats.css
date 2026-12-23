@@ -97,6 +97,16 @@
     font-size: smaller;
 }
 
+.stat-calendars {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(870px, 100%), 1fr)); /* two years next to each other on big screens */
+    gap: 4px 24px;
+}
+
+.stat-calendars > div {
+    min-width: 0;
+}
+
 .stat-calendar-scroll {
     overflow-x: auto;
     padding: 2px 2px 8px;

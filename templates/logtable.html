@@ -23,6 +23,7 @@
         {% if message %}
             <div class="box-div">{{ message }}</div>
         {% endif %}
+        <div class="log-bar">
         <form method="get" action="/view" class="log-tools">
             <select name="mode" id="filter" aria-label="Mode">
             {% for mode in modes %}
@@ -33,9 +34,10 @@
             <noscript><button type="submit">Apply Filter</button></noscript>
             <input type="search" id="search" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search">
         </form>
-        <p class="computer-only">Click on a value in the table to filter by it.<br>Click on the ID to delete/edit it.</p>
-        <p class="phone-only">Tap a trip to edit or delete it.</p>
         <div class="button-list log-buttons"><a href='/view?table=false'>View as list</a><a href='/view?table=true'>Clear Filters</a><a href='/api/logs.csv?mode={{ request.args.get('mode', '') }}'>Download CSV</a></div>
+        </div>
+        <p class="computer-only">Click on a value in the table to filter by it. Click on the ID to delete/edit it.</p>
+        <p class="phone-only">Tap a trip to edit or delete it.</p>
         <p id="log-count" role="status">{{ logs|length }} trip{{ '' if logs|length == 1 else 's' }}</p>
         <div class="table-container">
         <table class="trip-cards">

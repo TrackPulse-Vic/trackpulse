@@ -29,6 +29,7 @@
     <input type="range" id="replay-day" min="0" step="1" aria-label="Replay date" hidden>
     <div id="travel-map"></div>
     <p>Dashed lines are where you haven't been. Click a line or station for more info.<br>City loop trips might show the wrong way around.</p>
+    <div class="map-lists">
     <details id="busiest" hidden>
         <summary>Most travelled</summary>
         <table>
@@ -40,6 +41,7 @@
         <summary></summary>
         <ul></ul>
     </details>
+    </div>
 
     <script>
         const lineColors = {{ lineColors|tojson }};

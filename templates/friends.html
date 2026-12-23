@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'google-analytics.html' %}
+    {% include 'app-head.html' %}
+    <title>Friends - TrackPulse</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/friends.css') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta charset="utf-8">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
+</head>
+{% macro answer(person, action, text, ask='') %}
+<form action="{{ url_for('friendsAnswer', action=action) }}" method="post"{% if ask %} onsubmit="return confirm('{{ ask }}')"{% endif %}>
+    <input type="hidden" name="id" value="{{ person.id }}">
+    <button type="submit" aria-label="{{ text }} {{ friend_name(person) }}">{{ text }}</button>
+</form>
+{% endmacro %}
+<body>
+    {% include 'navbar.html' %}
+    <h1>Friends</h1>
+    {% if message %}
+    <div class="box-div" role="status"><h3 class="success">{{ message }}</h3></div>
+    {% endif %}
+    {% if error %}
+    <div class="box-div" role="alert"><h3 class="error">{{ error }}</h3></div>
+    {% endif %}
+
+    <div class="friends-page">
+        <div>
+            <div class="box-div">
+                <h2>Add a friend</h2>
+                {% if user.username %}
+                <form class="add-friend" action="{{ url_for('friendsAdd') }}" method="post">
+                    <input name="username" aria-label="Their username" placeholder="Username" maxlength="21" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" required>
+                    <button type="submit">Add</button>
+                </form>
+                <p class="friend-help">Friends can see your profile even if it's private</p>
+                {% else %}
+                <p>You need a username first</p>
+                <div class="button-list"><a href="{{ profile_link(user) }}">Go to profile</a></div>
+                {% endif %}
+            </div>
+            {% if people.asked %}
+            <div class="box-div">
+                <h2>Friend requests</h2>
+                <ul class="friend-list">
+                    {% for person in people.asked %}
+                    <li><span>{{ friend_name(person) }}</span>{{ answer(person, 'accept', 'Accept') }}{{ answer(person, 'remove', 'Decline') }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+            {% if people.sent %}
+            <div class="box-div">
+                <h2>Sent requests</h2>
+                <ul class="friend-list">
+                    {% for person in people.sent %}
+                    <li><span>{{ friend_name(person) }}</span>{{ answer(person, 'remove', 'Cancel') }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+        <div class="box-div">
+            <h2>Your friends</h2>
+            {% if people.friends %}
+            <ul class="friend-list">
+                {% for person in people.friends %}
+                <li><a href="{{ profile_link(person) }}">{{ friend_name(person) }}</a>{{ answer(person, 'remove', 'Remove', 'Remove this friend?') }}</li>
+                {% endfor %}
+            </ul>
+            <div class="button-list"><a href="{{ url_for('leaderboardPage', who='friends') }}">Leaderboard</a></div>
+            {% else %}
+            <p>None yet</p>
+            {% endif %}
+        </div>
+    </div>
+</body>
+</html>

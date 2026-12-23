@@ -3,7 +3,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    max-width: 1320px;
+    max-width: 1900px;
 }
 
 .wrapped-title select {
@@ -19,7 +19,7 @@
 /* like the line maps above train doors */
 .wrapped-stops {
     display: flex;
-    max-width: 1320px;
+    max-width: 1900px;
     margin-bottom: 12px;
 }
 
@@ -85,7 +85,7 @@
     position: relative;
     display: flex;
     gap: 12px;
-    max-width: 1320px;
+    max-width: 1900px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;

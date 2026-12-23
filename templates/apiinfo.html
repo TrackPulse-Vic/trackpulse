@@ -9,10 +9,6 @@
     <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
 </head>
 
-<style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap');
-</style>
-
 <body>
     {% include 'navbar.html' %}
     <h1>Trackpulse API documentation</h1>
@@ -34,38 +30,40 @@
         {% endif %}
         <p>Include your API key in the URL in place of <code>&lt;key&gt;</code>.</p>
 
-        <h3>Read Logs</h3>
-        <p><strong>GET <code>/api/&lt;key&gt;/logs</code></strong></p>
-        <p>URL parameters:</p>
-        <ul>
-            <li><code>mode</code> (optional): Filter logs by mode (e.g., victrain, nswbus, etc.)</li>
-        </ul>
-        <p>Response example:</p>
-        <pre>
-    {
-        "date": "2025-11-02",
-        "end": "Lilydale",
-        "id": 4671,
-        "line": "Lilydale",
-        "mode": "victrain",
-        "notes": "",
-        "number": "1M-1301T-2M",
-        "operator": "Metro Trains Melbourne",
-        "start": "Croydon",
-        "tags": null,
-        "type": "X'Trapolis 100"
-    }
-        </pre>
-        <p><strong>GET <code>/api/&lt;key&gt;/logs.csv</code></strong></p>
-        <p>URL parameters:</p>
-        <ul>
-            <li><code>mode</code> (optional): Filter logs by mode (e.g., victrain, nswbus, etc.)</li>
-        </ul>
-        <p>Response example:</p>
-        <pre>
-        id,mode,date,operator,number,type,line,start,end,notes,tags
-        4671,victrain,2025-11-02,Metro Trains Melbourne,1M-1301T-2M,X'Trapolis 100,Lilydale,Croydon,Lilydale,"","None"
-        </pre>
     </div>
 
+    <h2>Read logs</h2>
+    <div class="two-boxes">
+    <div class="box-div">
+        <h3>GET <code>/api/&lt;key&gt;/logs</code></h3>
+        <p>URL parameters:</p>
+        <ul>
+            <li><code>mode</code> (optional): Filter logs by mode (e.g., victrain, nswbus, etc.)</li>
+        </ul>
+        <p>Response example:</p>
+        <pre>{
+    "date": "2025-11-02",
+    "end": "Lilydale",
+    "id": 4671,
+    "line": "Lilydale",
+    "mode": "victrain",
+    "notes": "",
+    "number": "1M-1301T-2M",
+    "operator": "Metro Trains Melbourne",
+    "start": "Croydon",
+    "tags": null,
+    "type": "X'Trapolis 100"
+}</pre>
+    </div>
+    <div class="box-div">
+        <h3>GET <code>/api/&lt;key&gt;/logs.csv</code></h3>
+        <p>URL parameters:</p>
+        <ul>
+            <li><code>mode</code> (optional): Filter logs by mode (e.g., victrain, nswbus, etc.)</li>
+        </ul>
+        <p>Response example:</p>
+        <pre>id,mode,date,operator,number,type,line,start,end,notes,tags
+4671,victrain,2025-11-02,Metro Trains Melbourne,1M-1301T-2M,X'Trapolis 100,Lilydale,Croydon,Lilydale,"","None"</pre>
+    </div>
+    </div>
 </body>

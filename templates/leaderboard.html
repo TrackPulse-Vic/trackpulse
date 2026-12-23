@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'google-analytics.html' %}
+    {% include 'app-head.html' %}
+    <title>Leaderboard - TrackPulse</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/friends.css') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta charset="utf-8">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
+</head>
+{% macro choice(label, name, options, chosen) %}
+<select name="{{ name }}" aria-label="{{ label }}" onchange="this.form.submit()">
+    {% for value, text in options.items() %}
+    <option value="{{ value }}"{% if value == chosen %} selected{% endif %}>{{ text }}</option>
+    {% endfor %}
+</select>
+{% endmacro %}
+<body>
+    {% include 'navbar.html' %}
+    <h1>Leaderboard</h1>
+    <form class="board-filters" action="{{ url_for('leaderboardPage') }}" method="get">
+        {{ choice('Who', 'who', {'friends': 'Friends', 'everyone': 'Everyone'}, who) }}
+        {{ choice('Sort by', 'by', boards, board) }}
+        {{ choice('When', 'when', times, time) }}
+        <noscript><button>Show</button></noscript>
+    </form>
+    {% if who == 'friends' and not friends %}
+    <p>No friends yet. <a href="{{ url_for('friendsPage') }}">Add some</a></p>
+    {% elif who == 'everyone' and not joined %}
+    <p>You need {{ 'a username and a public profile' if user.private and not user.username else 'a public profile' if user.private else 'a username' }} to be on here. <a href="{{ profile_link(user) }}">Change it</a></p>
+    {% endif %}
+    {% if rows %}
+    <table class="board">
+        <thead><tr><th>#</th><th>Name</th><th>{{ boards[board] }}{{ ' (Vic trains)' if board == 'km' }}</th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+        <tr{% if row.user.id == user.id %} class="you"{% endif %}>
+            <td>{{ row.place }}</td>
+            <td><a href="{{ profile_link(row.user) }}">{{ friend_name(row.user) }}</a></td>
+            <td>{{ '{:,}'.format(row.score) }}{{ ' km' if board == 'km' }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>Nobody yet</p>
+    {% endif %}
+</body>
+</html>

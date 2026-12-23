@@ -8,8 +8,7 @@
     margin-bottom: 10px;
     border-radius: 5px;
     background-color: #1e1e1e;
-    width: 100vw;
-    max-width: 420px;
+    width: 100%;
     overflow: hidden;
     box-shadow: 0 2px 5px rgba(255, 255, 255, 0.3);
     opacity: 0;
@@ -31,39 +30,69 @@ a {
 }
 
 .log-single {
-    display: flex;
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 16px;
-    width: 100%;
-    border: 1px solid gray;
-    padding: 12px;
-    margin-top: 10px;
+    border: 1px solid var(--border-color);
+    border-left: 6px solid var(--accent-color);
+    padding: 16px;
     margin-bottom: 10px;
     border-radius: 5px;
     background-color: #1e1e1e;
 }
 
 .log-single p {
-    order: 1;
-    flex: 1 1 auto;
     margin: 0 0 8px 0;
 }
 
+/* the trip and its photos, next to each other on a computer */
+.trip-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.trip-page > .vehicle-photo[data-gallery] {
+    max-width: none;
+    margin: 0;
+}
+
+.log-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+/* trips in the list */
+.log-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
+    gap: 10px;
+}
+
+.log-grid .log-entry {
+    height: 100%;
+    margin: 0;
+    border-color: var(--border-color);
+    box-shadow: none;
+    animation: none;
+    opacity: 1;
+}
+
+.log-grid .log-entry:hover {
+    background: #2a2a2a;
+}
+
 @media (max-width: 768px) {
-    .log-entry {
-        width: 100%;
-        max-width: none;
-        
-    }
-    
     .log-single {
-        display: block;
-        width: 100%;
-        padding: 16px;
         border-color: #383838;
-        border-left: 6px solid var(--accent-color);
+        border-left-color: var(--accent-color);
         border-radius: 12px;
+    }
+
+    .trip-page {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        margin-top: 12px;
     }
 }
 
@@ -78,6 +107,48 @@ table tr:nth-child(even) {
 @media (min-width: 769px) {
     table.trip-cards tbody tr:nth-child(n) {
         background-color: var(--line, #000000);
+        color: #fff;
+    }
+
+    /* black text on the bright lines */
+    @supports (color: lch(from red l 0 0)) {
+        table.trip-cards tbody tr[style] {
+            color: lch(from var(--line) calc((72 - l) * 1000) 0 0);
+        }
+    }
+
+    .table-container table {
+        margin-top: 0;
+    }
+
+    .table-container td:nth-child(2) {
+        white-space: nowrap;
+    }
+
+    @media (min-width: 1500px) {
+        .table-container td:nth-child(8),
+        .table-container td:nth-child(9),
+        .table-container td:nth-child(10) {
+            white-space: nowrap;
+        }
+    }
+
+    /* everything above the trips in one row */
+    .log-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .log-bar .log-tools {
+        flex: 1 1 420px;
+        margin: 0;
+    }
+
+    .log-bar + p {
+        margin-top: 0;
     }
 }
 
@@ -141,10 +212,6 @@ button.edit-log:hover {
 
 tr[hidden] {
     display: none;
-}
-
-.log-buttons {
-    padding-bottom: 10px;
 }
 
 .log-single .display-route {
@@ -212,10 +279,9 @@ tr[hidden] {
         font-weight: bold;
     }
 
-    .log-single > button.edit-log,
+    .log-actions button.edit-log,
     .edit-actions button.edit-log {
-        width: 100%;
-        margin-top: 10px;
+        flex: 1;
     }
 
     button.save-edit {
@@ -231,6 +297,7 @@ tr[hidden] {
 @media (max-width: 768px) {
     .log-buttons {
         gap: 8px;
+        margin-bottom: 12px;
     }
 
     .log-buttons a {

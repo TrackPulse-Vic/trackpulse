@@ -92,14 +92,14 @@ def setUsername(sub, username):
     username = username.strip().removeprefix('@')
     if username:
         if not re.fullmatch(r'[A-Za-z0-9_]{3,20}', username):
-            raise UsernameError('Usernames need 3 to 20 letters, numbers or underscores.')
+            raise UsernameError('Has to be 3-20 characters, only letters, numbers and _')
         if username.lower().replace('_', '') in RESERVED_USERNAMES:
-            raise UsernameError("You can't use that username.")
+            raise UsernameError("Can't use that one")
     conn = _connect()
     try:
         conn.execute("UPDATE users SET username = ? WHERE sub = ?", (username or None, sub))
         conn.commit()
     except sqlite3.IntegrityError:
-        raise UsernameError('Someone already has that username.') from None
+        raise UsernameError("That one's taken") from None
     finally:
         conn.close()

@@ -5,6 +5,7 @@
     {% include 'app-head.html' %}
     <title>{{ display_name }} - TrackPulse</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/friends.css') }}">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta charset="utf-8">
     <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='icons/logos/favicon-96x96.png') }}">
@@ -34,17 +35,60 @@
         .recent-scroll { overflow-x: auto; }
         .recent-table { width: 100%; margin-top: 10px; }
         .recent-table a { color: inherit; text-decoration: underline; }
+        .recent-table td:first-child { white-space: nowrap; }
+        .profile .dashboard-grid { margin-bottom: 0; }
         .privacy-status { margin-top: 0; }
-        .username-form { display: flex; gap: 8px; }
-        .box-div .username-form input { flex: 1; min-width: 0; margin: 0; }
-        .box-div .username-form button { flex: none; width: auto; margin: 0; padding-inline: 18px; }
+        .profile-row { display: flex; gap: 8px; }
+        .box-div .profile-row input { flex: 1; min-width: 0; margin: 0; }
+        .box-div .profile-row button { flex: none; width: auto; min-height: 0; margin: 0; padding: 5px 18px; border-radius: 3px; font-size: inherit; }
+        .box-div .privacy-button { width: 100%; margin: 12px 0 0; }
         .username-help { margin: 8px 0 0; color: #bbb; }
-        .share-link { width: 100%; box-sizing: border-box; }
+
+        .profile .box-div {
+            width: auto;
+            box-sizing: border-box;
+            padding: 16px;
+        }
+        .profile .box-div > h2 { margin: 0 0 12px; }
+        .profile .top-grid h3 { margin: 0 0 6px; }
+        .profile .top-grid li { padding: 2px 0; overflow-wrap: anywhere; }
+
+        @media (min-width: 769px) {
+            .profile .dashboard-grid,
+            .profile .top-grid {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+            .profile .metric-card { min-width: 0; overflow-wrap: anywhere; }
+        }
+
+        @media (min-width: 1200px) {
+            .profile.has-settings {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 380px;
+                gap: 10px;
+                align-items: start;
+            }
+            /* first on phones, on the right here */
+            .profile-settings {
+                grid-column: 2;
+                grid-row: 1;
+            }
+            .profile-stats {
+                grid-column: 1;
+                grid-row: 1;
+            }
+        }
 
         @media (max-width: 768px) {
             .dashboard-grid {
                 display: grid;
                 grid-template-columns: 1fr 1fr;
+            }
+
+            .box-div .profile-row button {
+                min-height: 48px;
+                border-radius: 10px;
             }
 
             .metric-card {
@@ -72,35 +116,49 @@
     </div>
     {% endif %}
 
+    {% if can_add %}
+    <form class="friend-row" action="{{ url_for('friendsAnswer', action='remove') if friend in ('friends', 'sent') else url_for('friendsAdd') }}" method="post"{% if friend == 'friends' %} onsubmit="return confirm('Remove this friend?')"{% endif %}>
+        <input type="hidden" name="id" value="{{ profile.id }}">
+        <input type="hidden" name="username" value="{{ profile.username }}">
+        {% if friend == 'friends' %}<button type="submit">Remove friend</button>
+        {% elif friend == 'sent' %}<button type="submit">Cancel friend request</button>
+        {% elif friend == 'asked' %}<button type="submit">Accept friend request</button>
+        {% else %}<button type="submit">Add friend</button>{% endif %}
+    </form>
+    {% endif %}
+
+    <div class="profile{{ ' has-settings' if is_owner }}">
     {% if is_owner %}
+    <div class="profile-settings">
     <div class="box-div">
         <h2>Username</h2>
-        <form class="username-form" action="{{ url_for('profileUsername') }}" method="post">
-            <input name="username" value="{{ profile.username or '' }}" aria-label="Username" aria-describedby="username-help" maxlength="21" pattern="@?[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or underscores" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <form class="profile-row" action="{{ url_for('profileUsername') }}" method="post">
+            <input name="username" value="{{ profile.username or '' }}" aria-label="Username" aria-describedby="username-help" maxlength="21" pattern="@?[A-Za-z0-9_]{3,20}" title="3-20 characters, only letters, numbers and _" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
             <button type="submit" class="button">Save</button>
         </form>
-        <p id="username-help" class="username-help">3 to 20 letters, numbers or underscores.
-            {%- if profile.username %} If you change it, links with your old one stop working. Leave it blank to remove it.
-            {%- else %} It shows on your profile instead of {{ display_name }}.{% endif %}</p>
+        <p id="username-help" class="username-help">3-20 characters, only letters, numbers and _{% if profile.username %}<br>If you change it your old link won't work{% endif %}</p>
     </div>
 
     <div class="box-div">
         <h2>Privacy</h2>
         {% if profile.private %}
-            <p class="privacy-status"><i class="fa-solid fa-lock"></i> Your profile is <strong>private</strong>. Only you can see this page.</p>
+            <p class="privacy-status"><i class="fa-solid fa-lock"></i> <strong>Private</strong>, only you and your friends can see your profile</p>
         {% else %}
-            <p class="privacy-status"><i class="fa-solid fa-globe"></i> Your profile is <strong>public</strong>. Anyone with the link can see your stats and recent trips (notes are never shown).</p>
-            <label for="share-link">Share link:</label>
-            <input id="share-link" class="share-link" type="text" readonly value="{{ profile_url }}" onclick="this.select()">
-            <button type="button" class="button share-button" data-title="{{ display_name }} on TrackPulse" data-url="{{ profile_url }}">Share</button>
+            <p class="privacy-status"><i class="fa-solid fa-globe"></i> <strong>Public</strong>, anyone can see your stats and recent trips but not your notes{% if profile.username %}. You're on the leaderboard{% endif %}</p>
+            <div class="profile-row">
+                <input id="share-link" type="text" readonly aria-label="Link to your profile" value="{{ profile_url }}" onclick="this.select()">
+                <button type="button" class="share-button" data-title="{{ display_name }} on TrackPulse" data-url="{{ profile_url }}">Share</button>
+            </div>
         {% endif %}
         <form action="{{ url_for('profilePrivacy') }}" method="post">
             <input type="hidden" name="private" value="{{ 'false' if profile.private else 'true' }}">
-            <button type="submit" class="button">{{ 'Make profile public' if profile.private else 'Make profile private' }}</button>
+            <button type="submit" class="button privacy-button">{{ 'Make profile public' if profile.private else 'Make profile private' }}</button>
         </form>
+    </div>
     </div>
     {% endif %}
 
+    <div class="profile-stats">
     <div class="box-div">
         <h2>Overview</h2>
         <div class="dashboard-grid">
@@ -166,5 +224,7 @@
         </div>
     </div>
     {% endif %}
+    </div>
+    </div>
 </body>
 </html>
