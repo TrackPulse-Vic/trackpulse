@@ -56,6 +56,8 @@
                 {% endmacro %}
             <form action="/log/submit" method="post" id="log-form">
                 <input type="hidden" id="mode" name="mode" value="{{mode}}">
+                <input type="hidden" name="account" value="{{ account_id }}">
+                <input type="hidden" name="trip_key">
                 {% if mode != 'victrain' %}{{ lineField() }}{% endif %}
                 <label for="number">{% if mode == 'victrain' %}Carriage/Locomotive Number{% elif mode == 'victram' %}Tram Number{% else %}Vehicle Number{% endif %}:</label>
                 <input type="text" id="number" name="number" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" required><br><br>
@@ -152,27 +154,52 @@
             });
             if (mode && mode !== 'None') saved(() => localStorage.setItem('lastMode', mode));
 
+            // pages saved on the phone don't have the message in them
+            const link = new URLSearchParams(location.search);
+            if (!{{ (message or error)|default(false, true)|tojson }}) {
+                const text = link.get('error') || link.get('message');
+                if (text) {
+                    const box = document.createElement('div');
+                    const title = document.createElement('h3');
+                    box.className = 'box-div';
+                    title.className = link.get('error') ? 'error' : 'success';
+                    title.textContent = text;
+                    box.append(title);
+                    document.querySelector('h1').after(box);
+                }
+            }
+
             // put the trip back if it couldn't be logged
             const draft = saved(() => JSON.parse(sessionStorage.getItem('tripDraft')));
-            if ({{ (error or request.args.get('restore'))|default(false, true)|tojson }} && draft && draft.mode === mode) {
+            let key = '';
+            if ((link.get('error') || link.get('restore')) && draft && draft.mode === mode) {
+                key = draft.trip_key;
                 Object.entries(draft).forEach(([name, value]) => {
                     const field = form.elements[name];
-                    if (field && name !== 'mode') field.value = value;
+                    if (field && !['mode', 'account', 'trip_key'].includes(name)) field.value = value;
                 });
             }
             saved(() => sessionStorage.removeItem('tripDraft'));
 
             form.addEventListener('submit', (event) => {
+                // every trip gets its own key, so sending it again can't log it twice
+                form.elements.trip_key.value = key = key || tripQueue.newKey();
                 if (!navigator.onLine) {
                     event.preventDefault();
-                    alert('No signal. Your trip is still here, try again when you have internet.');
+                    window.saveTripForLater(Object.fromEntries(new FormData(form))).then(() => {
+                        key = '';
+                        form.reset();
+                        if (form.elements.line) form.elements.line.dispatchEvent(new Event('change'));
+                        scrollTo(0, 0);
+                    }).catch(() => alert("Your phone couldn't save the trip. It's still here, try again when you have internet."));
                     return;
                 }
                 saved(() => sessionStorage.setItem('tripDraft', JSON.stringify(Object.fromEntries(new FormData(form)))));
                 submit.disabled = true; // so tapping twice doesn't log it twice
                 submit.value = 'Logging...';
             });
-            window.addEventListener('pageshow', () => {
+            window.addEventListener('pageshow', (event) => {
+                if (event.persisted) key = ''; // came back to log another one
                 submit.disabled = false;
                 submit.value = 'Log Trip';
             });
@@ -281,7 +308,7 @@
                     showStatus(message, 'success');
                 } catch (error) {
                     console.error('Live times lookup failed:', error);
-                    showStatus("Something broke, try again", 'error');
+                    showStatus(navigator.onLine ? 'Something broke, try again' : 'No signal, enter the times yourself', 'error');
                 } finally {
                     findTimesButton.disabled = false;
                 }

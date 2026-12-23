@@ -1,5 +1,6 @@
 import datetime
 import csv
+import hashlib
 import io
 import os
 import re
@@ -325,10 +326,17 @@ def build_dashboard_data(logs):
     }
 
 
+def accountID():
+    '''A short code for whoever is logged in, so trips saved on a phone only get sent to the right account.'''
+    user = session.get('user')
+    return hashlib.sha256(user['userinfo']['sub'].encode()).hexdigest()[:16] if user else ''
+
+
 @app.context_processor
 def inject_mode_helpers():
     return {
         'display_mode_name': display_mode_name,
+        'account_id': accountID(),
     }
 
 # loging and callback
@@ -611,6 +619,8 @@ def addLogAPI():
         if not success:
             if message == 'user not authenticated':
                 return message, 401
+            if message == WRONG_ACCOUNT:
+                return message, 403
             if message == MULTIPLE_MATCHES:
                 return jsonify({
                     'error': 'Multiple vehicles match this number, resubmit with candidate set to the chosen index.',
@@ -626,6 +636,7 @@ def addLogAPI():
 
 
 MULTIPLE_MATCHES = 'multiple vehicles match'
+WRONG_ACCOUNT = 'This trip was saved on another account'
 AUTO_DETECT_MODES = ('victrain', 'victram')
 
 
@@ -644,6 +655,8 @@ def handle_log_submission(form_data):
     logInfo = form_data
     if not session.get("user"):
         return None, False, 'user not authenticated'
+    if logInfo.get('account') and logInfo.get('account') != accountID():
+        return None, False, WRONG_ACCOUNT
 
     if logInfo.get('line') == 'Other':
         custom_line = logInfo.get('custom_line', '').strip()
@@ -700,6 +713,9 @@ def handle_log_submission(form_data):
     logInfo['type'] = vehicle_type.strip()
     logInfo['user'] = session.get("user")['userinfo']['sub']
     logInfo['tags'] = None
+    trip_key = logInfo.pop('trip_key', '') or ''
+    if not re.fullmatch(r'[\w-]{8,64}', trip_key):
+        trip_key = None
     logInfo['operator'] = getOperator(logInfo.get('mode'), logInfo.get('type'))
 
     success = logTrip(
@@ -716,6 +732,7 @@ def handle_log_submission(form_data):
         tags=logInfo.get('tags'),
         start_time=logInfo.get('start_time'),
         end_time=logInfo.get('end_time'),
+        trip_key=trip_key,
     )
 
     if not success:
@@ -741,7 +758,8 @@ def submitLogPage():
                                        displayName=display_mode_name(request.form.get('mode')))
             return redirect(url_for('logPage', mode=request.form.get('mode'), error=message))
 
-        return redirect(url_for('logPage', mode=logInfo.get('mode'), message=message))
+        # done tells the phone it can forget its saved copy
+        return redirect(url_for('logPage', mode=logInfo.get('mode'), message=message, done=request.form.get('trip_key') or None))
     except Exception as e:
         print(f"Error in /log/submit: {e}")
         return redirect(url_for('logPage', mode=request.form.get('mode'), error='Internal Server Error, please try again later.'))

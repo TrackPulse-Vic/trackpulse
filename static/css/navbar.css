@@ -199,3 +199,32 @@ body {
     #more-menu { animation: none; }
   }
 }
+
+.install-app[hidden] {
+  display: none !important;
+}
+
+.install-app button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.navbar .install-app button {
+  padding: 1em 1.5em;
+  color: #fff;
+}
+
+#more-menu .install-app button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 0 10px;
+  font-size: 17px;
+  text-align: left;
+}
