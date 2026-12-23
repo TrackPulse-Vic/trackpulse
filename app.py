@@ -30,6 +30,7 @@ from scripts.trainNetwork import travelledNetwork
 from scripts.trainset import findSets, findTramSets, trainInfo, updateLists
 from scripts.userDBmanager import addUser, getUser, setPrivacy
 from scripts.vrpApi import getPhotos
+from scripts.wrapped import makeWrapped
 
 
 dotenv.load_dotenv()
@@ -389,7 +390,12 @@ def dashboardPage():
         return redirect('/login')
     logs = getLogs(user=session.get('user')['userinfo']['sub'])
     dashboard_data = build_dashboard_data(logs)
-    return render_template('dashboard.html', session=session.get("user"), dashboard=dashboard_data, lineColors=lineColors)
+    # only worth pointing out around the end of the year
+    today = datetime.date.today()
+    wrappedYear = today.year if today.month == 12 else today.year - 1 if today.month == 1 else None
+    if not any(str(log[3]).startswith(f'{wrappedYear}-') for log in logs):
+        wrappedYear = None
+    return render_template('dashboard.html', session=session.get("user"), dashboard=dashboard_data, lineColors=lineColors, wrappedYear=wrappedYear)
 
 def profile_display_name(user):
     name = (user.get('name') or '').strip()
@@ -486,6 +492,21 @@ def statsPage():
     if topList not in stats['lists']:
         topList = 'line'
     return render_template('stats.html', stats=stats, modes=modes, mode=mode, list=topList, colours=STATS_COLOURS)
+
+@app.route('/wrapped')
+def wrappedPage():
+    if not session.get("user"):
+        return redirect('/login')
+    logs = getLogs(user=session.get('user')['userinfo']['sub'])
+    today = datetime.date.today()
+    years = sorted({int(log[3][:4]) for log in logs if re.fullmatch(r'\d{4}-\d\d-\d\d', str(log[3] or ''))}, reverse=True)
+    year = request.args.get('year', type=int)
+    if year not in years:
+        # in January people want the year that just finished
+        wanted = today.year if today.month > 1 else today.year - 1
+        year = next((option for option in years if option <= wanted), wanted)
+    updateTimetable()
+    return render_template('wrapped.html', wrapped=makeWrapped(logs, getNetwork(), year, STATS_COLOURS), year=year, years=years)
 
 @app.route('/log')
 def logPage():
