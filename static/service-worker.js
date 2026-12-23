@@ -11,7 +11,7 @@ const SAVED_PAGES = /^\/(dashboard|log|log\/\d+|view|stats|stats\/[^/]+\/[^/]+|f
 const SAVED_DATA = /^\/api\/travelMap$/
 const LIBRARIES = ['unpkg.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net']
 // these only make sense right after something happened
-const ONE_TIME = ['message', 'error', 'restore', 'saved', 'done']
+const ONE_TIME = ['message', 'error', 'restore', 'saved', 'done', 'logged']
 
 let logins = 0 // goes up on login and logout, so a slow page can't be saved after
 
@@ -198,7 +198,7 @@ self.addEventListener('sync', event => {
     if (event.tag !== 'send-trips') return
     event.waitUntil(tripQueue.send().then(async result => {
         const pages = await self.clients.matchAll({ type: 'window' })
-        pages.forEach(page => page.postMessage({ type: 'tripsSent', sent: result.sent }))
+        pages.forEach(page => page.postMessage({ type: 'tripsSent', sent: result.sent, firsts: result.firsts }))
         const left = (await tripQueue.all()).length
         await (left ? self.navigator.setAppBadge?.(left) : self.navigator.clearAppBadge?.())?.catch(() => {})
         if (result.retry) throw new Error('some trips still need sending') // makes the browser try again later

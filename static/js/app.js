@@ -13,6 +13,7 @@
     const panel = make('section', '', 'box-div waiting-trips');
     panel.hidden = true;
     let note = '';
+    let firsts = [];
     let needsLogin = false;
     let sending = false;
 
@@ -25,8 +26,11 @@
         panel.hidden = !trips.length && !note;
         const status = make('p', note, 'success');
         status.setAttribute('role', 'status');
+        const firstList = make('ul', '', 'first-times');
+        firsts.forEach((first) => firstList.append(make('li', first)));
+        const news = firsts.length ? [status, firstList] : [status];
         if (!trips.length) {
-            panel.replaceChildren(status);
+            panel.replaceChildren(...news);
             return;
         }
 
@@ -62,7 +66,7 @@
             list.append(row);
         });
 
-        panel.replaceChildren(make('h2', `${plural(trips.length)} waiting to send`), status);
+        panel.replaceChildren(make('h2', `${plural(trips.length)} waiting to send`), ...news);
         if (needsLogin || !account) {
             const login = make('a', 'Log in to send');
             login.href = '/login';
@@ -75,7 +79,11 @@
         panel.append(list);
     }
 
-    const sentNote = (count) => { if (count) note = `${plural(count)} sent`; };
+    const sentNote = (result) => {
+        if (!result.sent) return;
+        note = `${plural(result.sent)} sent`;
+        firsts = result.firsts || [];
+    };
 
     async function sendTrips() {
         if (!(await tripQueue.all()).length) return;
@@ -86,7 +94,7 @@
             try {
                 const result = await tripQueue.send();
                 needsLogin = result.login;
-                sentNote(result.sent);
+                sentNote(result);
             } finally {
                 sending = false;
             }
@@ -177,7 +185,7 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) quietly(sendTrips)(); });
     navigator.serviceWorker?.addEventListener('message', (event) => {
         if (event.data?.type !== 'tripsSent') return;
-        sentNote(event.data.sent);
+        sentNote(event.data);
         quietly(showTrips)();
     });
 

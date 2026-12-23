@@ -88,6 +88,35 @@
             height: 320px !important;
         }
 
+        .on-this-day h3 {
+            margin: 14px 0 4px;
+            font-size: 1rem;
+        }
+
+        .on-this-day ul {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .on-this-day li {
+            padding: 6px 0;
+            overflow-wrap: anywhere;
+        }
+
+        .on-this-day p {
+            margin: 6px 0 0;
+        }
+
+        .on-this-day a {
+            color: inherit;
+        }
+
+        .on-this-day span {
+            margin-left: 8px;
+            color: #bbb;
+        }
+
         .recent-scroll {
             overflow-x: auto;
         }
@@ -165,6 +194,15 @@
 
             .chart-grid {
                 grid-template-columns: 1fr;
+            }
+
+            .on-this-day li {
+                padding: 8px 0;
+            }
+
+            .on-this-day span {
+                display: block;
+                margin: 2px 0 0;
             }
 
             .chart-container canvas {
@@ -251,6 +289,21 @@
         </div>
     </div>
 
+
+    {% if onThisDay %}
+    <div class="box-div dashboard-box on-this-day">
+        <h2>On this day, {{ today.day }} {{ today.strftime('%B') }}</h2>
+        {% for year, trips in onThisDay %}
+        <h3>{{ year }}</h3>
+        <ul>
+            {% for trip in trips[:5] %}
+            <li><a href="/log/{{ trip[0] }}">{{ trip[8] or 'Unknown' }} to {{ trip[9] or 'Unknown' }}</a> <span>{{ trip[7] or '' }}{{ ', ' if trip[7] and trip[5] }}{{ trip[5] or '' }}</span></li>
+            {% endfor %}
+        </ul>
+        {% if trips|length > 5 %}<p><a href="{{ url_for('viewLogPage', date=trips[0][3], table='true') }}">See all {{ trips|length }}</a></p>{% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
 
     <div class="box-div dashboard-box" id="charts">
         <h2>Stats</h2>

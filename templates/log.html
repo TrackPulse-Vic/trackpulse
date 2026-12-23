@@ -43,6 +43,13 @@
     {% if message %}
     <div class="box-div">
         <h3 class="success">{{ message }}</h3>
+        {% if firsts %}
+        <ul class="first-times">
+            {% for first in firsts %}
+            <li>{{ first }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
     </div>
     {% endif %}
     {% if error %}
