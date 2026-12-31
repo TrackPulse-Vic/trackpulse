@@ -45,7 +45,7 @@
         <h3>Claude</h3>
         <ol>
             <li>Generate an API key above</li>
-            <li>In Claude's settings, open Connectors and add a custom connector with the address</li>
+            <li><a href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=TrackPulse&amp;connectorUrl={{ url_for('mcpEndpoint', _external=True) | urlencode | replace('/', '%2F') }}" target="_blank" rel="noopener">Add TrackPulse to Claude</a>. If the link doesn't work, open Connectors in Claude's settings, add a custom connector with the address and call it TrackPulse</li>
             <li>Choose no sign-in, then add a header. Pick <code>x-api-key</code> for the name and paste your key as the value</li>
         </ol>
         <h3>Claude Code</h3>
