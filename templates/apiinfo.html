@@ -20,16 +20,39 @@
         <form method="post" action="{{ url_for('generateApiKey') }}">
             <button type="submit">Generate an API key</button>
         </form>
+        {% if keys %}
+        <form method="post" action="{{ url_for('deleteApiKeys') }}" class="delete-keys" onsubmit="return confirm('Delete all your API keys? Anything using them will stop working.')">
+            <button type="submit">Delete your {{ 'API key' if keys == 1 else '%d API keys' % keys }}</button>
+        </form>
+        {% endif %}
+        {% if deleted %}<p class="success">Your API keys are deleted</p>{% endif %}
         {% if generated_api_key %}
         <p><strong>Your new API key:</strong></p>
         <pre><code>{{ generated_api_key }}</code></pre>
-        <p>Copy this key now. It will not be shown again.</p>
+        <p>Copy this key now. It will not be shown again. Anyone who has it can see your trips and add or delete them, so keep it to yourself.</p>
         {% endif %}
         {% else %}
         <p><a href="{{ url_for('login') }}">Log in</a> to generate an API key for your account.</p>
         {% endif %}
-        <p>Include your API key in the URL in place of <code>&lt;key&gt;</code>.</p>
+        <p>Include your API key in the URL in place of <code>&lt;key&gt;</code>. For <a href="#mcp">AI apps</a> it goes in a header instead.</p>
 
+    </div>
+
+    <h2 id="mcp">Use it with AI apps</h2>
+    <div class="box-div mcp-help">
+        <p>Claude and other apps that work with MCP can log trips for you and answer questions about them. You could say "log my trip from Richmond to Box Hill on 1M" or "how many times have I been on an HCMT?"</p>
+        <p>Address: <code>{{ url_for('mcpEndpoint', _external=True) }}</code></p>
+        <h3>Claude</h3>
+        <ol>
+            <li>Generate an API key above</li>
+            <li>In Claude's settings, open Connectors and add a custom connector with the address</li>
+            <li>Choose no sign-in, and add a request header called <code>Authorization</code>. Set it to <code>Bearer &lt;key&gt;</code></li>
+        </ol>
+        <h3>Claude Code</h3>
+        <pre>claude mcp add --transport http trackpulse {{ url_for('mcpEndpoint', _external=True) }} --header "Authorization: Bearer &lt;key&gt;"</pre>
+        <h3>What it can do</h3>
+        <p>It can log new trips, find live times, look up trains and trams, and see your trips and stats. It can't change or delete trips, or see anyone else's.</p>
+        <p>Whatever you ask about gets sent to the AI app you're using, including your notes. If you stop using it, delete your key.</p>
     </div>
 
     <h2>Read logs</h2>

@@ -227,6 +227,18 @@ pre {
     overflow-x: auto;
 }
 
+/* AI apps part of the API page */
+#mcp {
+    scroll-margin-top: 70px;
+}
+.mcp-help pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.delete-keys {
+    margin-top: 10px;
+}
+
 code {
     overflow-wrap: anywhere;
 }
