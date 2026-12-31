@@ -4,6 +4,7 @@ import hashlib
 import io
 import os
 import re
+import sqlite3
 from collections import Counter
 from functools import lru_cache
 from urllib.parse import quote_plus, urlencode
@@ -13,11 +14,12 @@ from authlib.integrations.flask_client import OAuth
 from dotenv import find_dotenv, load_dotenv
 from flask import Flask, redirect, render_template, session, url_for
 from flask_limiter import Limiter
+from werkzeug.exceptions import RequestEntityTooLarge
 import tempfile
 
 import requests
 
-from scripts.apiKeyManager import checkKey, generateKey
+from scripts.apiKeyManager import checkKey, countKeys, deleteKeys, generateKey
 from scripts.converter import convertLogs
 from scripts.friends import FriendError, acceptFriend, addFriend, countRequests, friendStatus, getFriends, publicUsers, removeFriend
 from scripts.fleet import TRAM_TYPES, fleetChecklist, readFleet, readTramFleet
@@ -25,6 +27,8 @@ from scripts.leaderboard import BOARDS, TIMES, makeLeaderboard
 from scripts.liveTrip import MELBOURNE, LiveTripError, findLiveTrip
 from scripts.log import getOperator, logTrip
 from scripts.map.main import getVehiclePositions
+from scripts.mcpServer import INVALID_REQUEST, MAX_BODY, RateLimit, errorBody, handle
+from scripts.mcpTools import Tools
 from scripts.memories import firstTimes, onThisDay
 from scripts.reader import countLogs, deleteLog, getLogs, updateLog
 from scripts.recap import makeRecap, monthName, newRecap, recapMonths
@@ -45,9 +49,30 @@ app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 86400
 # stay logged in for this long after the last visit, keepLoggedIn() renews it
 app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(days=90)
 app.config['SESSION_REFRESH_EACH_REQUEST'] = False
+# other websites can't send forms here as whoever is logged in
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+
+
+def whoIsAsking():
+    '''Limits are per account or API key, everyone can look like the same address behind Cloudflare'''
+    user = session.get('user')
+    if user:
+        return f"user {user['userinfo']['sub']}"
+    key = (request.view_args or {}).get('key')
+    owner = checkKey(key)[0] if key else None
+    return f'user {owner}' if owner else f'address {request.remote_addr}'
+
 
 # Flask-Limiter instance
-limiter = Limiter(app)
+limiter = Limiter(whoIsAsking, app=app, storage_uri='memory://')
+
+
+@app.errorhandler(429)
+def tooMany(error):
+    message = "That's a lot at once, wait a minute and try again"
+    if 'key' in (request.view_args or {}):
+        return jsonify({"error": message}), 429
+    return message, 429
 
 # auth0 oauth
 oauth = OAuth(app)
@@ -650,6 +675,47 @@ def findFirstTimes(user, logID):
         return []
 
 
+# lines to pick from on the log page
+LINE_OPTIONS = {
+    'victrain': {
+        'Metro': ["Alamein", "Belgrave", "Craigieburn", "Cranbourne", "Flemington Racecourse", "Frankston", "Glen Waverley", "Hurstbridge", "Lilydale", "Mernda", "Pakenham", "Sandringham", "Stony Point", "Sunbury", "Upfield", "Werribee", "Williamstown"],
+        'V/Line': ["Albury", "Ararat", "Bairnsdale", "Ballarat", "Bendigo", "Echuca", "Geelong", "Maryborough", "Seymour", "Shepparton", "Swan Hill", "Traralgon", "Warrnambool"],
+        'Heritage & Tourist': ["Puffing Billy", "Walhalla Goldfields Railway", "Yarra Valley Railway", "Mornington Railway", "Victorian Goldfields Railway", "Daylesford Spa Country Railway"],
+    },
+    'victram': {
+        'Tram Routes': ["1", "3", "5", "6", "11", "12", "16", "19", "30", "35", "48", "57", "58", "59", "64", "64a", "67", "70", "70", "72", "75", "78", "82", "86", "96", "109"]
+    },
+
+    'nswtrain': {
+        'Sydney Trains': ["T1", "T2", "T3", "T4", "T5", "T6", 'T7', "T8", ],
+        'Metro': ['M1'],
+        'Intercity': ["Blue Mountains", "Central Coast & Newcastle", "South Coast", "Southern Highlands"],
+        'NSW TrainLink': ["Casino XPT", "Brisbane XPT", "Canberra Xplorer", "Melbourne XPT", "Griffith Xplorer", "Dubbo XPT", 'Broken Hill Xplorer', "Moree/Armidale Xplorer"]
+    },
+    'nswferry': {
+        'Ferry Routes': ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10"]
+    },
+    'nswlightrail': {
+        'Light Rail': ["L1", "L2", "L3", "L4"]
+    },
+    'satrain': {
+        'Adelaide Metro': ["Belair", "Gawler", "Grange", "Outer Harbor", "Port Dock", "Seaford", "Flinders"],
+        "Journey Beyond": ["The Overland","The Ghan", "Indian Pacific", "Great Southern"]
+    },
+    'satram': {
+        'Tram Routes': ["GLNELG", "BTANIC", "FESTVL", "ADLOOP"]
+    },
+    'watrain': {
+        'Transperth': ["Fremantle", "Midland", "Armadale", "Yanchep", "Thornlie-Cockburn","Mandurah","Airport","Ellenbrook"],
+        'Transwa': ["Australind", "AvonLink", "MerredinLink", "The Prospector"]
+    },
+    'actlightrail': {
+        'Light Rail': ["R1"]
+    },
+
+}
+
+
 @app.route('/log')
 def logPage():
     if not session.get("user"):
@@ -664,53 +730,14 @@ def logPage():
     lastDay = lastTrip[3] if lastTrip and lastTrip[3] != datetime.datetime.now().strftime('%Y-%m-%d') else None
 
     automodes = ['victrain', 'victram']
-    
-    lineOptions = {
-        'victrain': {
-            'Metro': ["Alamein", "Belgrave", "Craigieburn", "Cranbourne", "Flemington Racecourse", "Frankston", "Glen Waverley", "Hurstbridge", "Lilydale", "Mernda", "Pakenham", "Sandringham", "Stony Point", "Sunbury", "Upfield", "Werribee", "Williamstown"],
-            'V/Line': ["Albury", "Ararat", "Bairnsdale", "Ballarat", "Bendigo", "Echuca", "Geelong", "Maryborough", "Seymour", "Shepparton", "Swan Hill", "Traralgon", "Warrnambool"],
-            'Heritage & Tourist': ["Puffing Billy", "Walhalla Goldfields Railway", "Yarra Valley Railway", "Mornington Railway", "Victorian Goldfields Railway", "Daylesford Spa Country Railway"],
-        },
-        'victram': {
-            'Tram Routes': ["1", "3", "5", "6", "11", "12", "16", "19", "30", "35", "48", "57", "58", "59", "64", "64a", "67", "70", "70", "72", "75", "78", "82", "86", "96", "109"]
-        },
 
-        'nswtrain': {
-            'Sydney Trains': ["T1", "T2", "T3", "T4", "T5", "T6", 'T7', "T8", ],
-            'Metro': ['M1'],
-            'Intercity': ["Blue Mountains", "Central Coast & Newcastle", "South Coast", "Southern Highlands"],
-            'NSW TrainLink': ["Casino XPT", "Brisbane XPT", "Canberra Xplorer", "Melbourne XPT", "Griffith Xplorer", "Dubbo XPT", 'Broken Hill Xplorer', "Moree/Armidale Xplorer"]
-        },
-        'nswferry': {
-            'Ferry Routes': ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10"]
-        },
-        'nswlightrail': {
-            'Light Rail': ["L1", "L2", "L3", "L4"]
-        },
-        'satrain': {
-            'Adelaide Metro': ["Belair", "Gawler", "Grange", "Outer Harbor", "Port Dock", "Seaford", "Flinders"],
-            "Journey Beyond": ["The Overland","The Ghan", "Indian Pacific", "Great Southern"]
-        },
-        'satram': {
-            'Tram Routes': ["GLNELG", "BTANIC", "FESTVL", "ADLOOP"]
-        },
-        'watrain': {
-            'Transperth': ["Fremantle", "Midland", "Armadale", "Yanchep", "Thornlie-Cockburn","Mandurah","Airport","Ellenbrook"],
-            'Transwa': ["Australind", "AvonLink", "MerredinLink", "The Prospector"]
-        },
-        'actlightrail': {
-            'Light Rail': ["R1"]
-        },
-
-    }
-    
     if mode == 'victrain':
         updateTimetable()  # so it's ready for the live times lookup
 
     stations = get_stop_names_for_mode(mode)
 
     displayName = display_mode_name(mode)
-    categorizedLines = lineOptions.get(mode, {})
+    categorizedLines = LINE_OPTIONS.get(mode, {})
     otherModes = {name: display for name, display in MODE_DISPLAY_NAMES.items() if name != 'All'}
     return render_template('log.html', modes=otherModes, error=request.args.get('error'), mode=mode, displayName=displayName, lineOptions=categorizedLines, stations=stations, message=message, firsts=firsts, lastTrip=lastTrip, lastDay=lastDay, automodes=automodes)
 
@@ -1128,9 +1155,22 @@ def apiPhotos(kind, number):
     return jsonify({"photos": photos})
 
 # user facing API
+def renderApiPage(**values):
+    user = session.get('user') or {}
+    user_id = user.get('userinfo', {}).get('sub')
+    try:
+        keys = countKeys(user_id) if user_id else 0
+    except (OSError, RuntimeError) as exc:
+        print(f"Error counting API keys: {exc}")
+        keys = 0
+    response = app.make_response(render_template('apiinfo.html', keys=keys, **values))
+    response.headers['Cache-Control'] = 'no-store'  # it can have a key on it
+    return response
+
+
 @app.route('/api')
 def apiInfoPage():
-    return render_template('apiinfo.html', generated_api_key=None)
+    return renderApiPage(deleted='deleted' in request.args)
 
 
 @app.route('/api/key/generate', methods=['POST'])
@@ -1142,11 +1182,70 @@ def generateApiKey():
 
     try:
         key = generateKey(user_id)
-    except (OSError, RuntimeError) as exc:
+    except (OSError, RuntimeError, sqlite3.Error) as exc:
         print(f"Error generating API key: {exc}")
         return jsonify({"error": "Unable to generate an API key"}), 500
 
-    return render_template('apiinfo.html', generated_api_key=key)
+    return renderApiPage(generated_api_key=key)
+
+
+@app.route('/api/key/delete', methods=['POST'])
+def deleteApiKeys():
+    user = session.get('user') or {}
+    user_id = user.get('userinfo', {}).get('sub')
+    if not user_id:
+        return jsonify({"error": "You must be logged in to delete your API keys"}), 401
+
+    try:
+        deleteKeys(user_id)
+    except (OSError, RuntimeError, sqlite3.Error) as exc:
+        print(f"Error deleting API keys: {exc}")
+        return jsonify({"error": "Unable to delete your API keys"}), 500
+
+    return redirect(url_for('apiInfoPage', deleted=1))
+
+
+# MCP, lets AI apps use someone's trips with their API key. scripts/mcpTools.py has what they can do
+def networkForMcp():
+    updateTimetable()
+    return getNetwork()
+
+
+mcpTools = Tools(modes=[mode for mode in MODE_DISPLAY_NAMES if mode != 'All'], lines=LINE_OPTIONS, stops=get_stop_names_for_mode, network=networkForMcp)
+mcpLimit = RateLimit(60)
+# websites that can use it from a browser, only this one
+MCP_ORIGINS = {'https://trackpulse.xm9g.net', 'http://127.0.0.1:5002', 'http://localhost:5002'}
+
+
+def mcpUser():
+    '''Who the key belongs to. Only from a header, links end up in histories and server logs. The login cookie is never used.'''
+    scheme, _, key = request.headers.get('Authorization', '').partition(' ')
+    key = key.strip() if scheme.lower() == 'bearer' else request.headers.get('X-API-Key', '').strip()
+    # admin keys only get their own trips here too
+    return checkKey(key)[0] if 0 < len(key) <= 200 else None
+
+
+@app.route('/mcp', methods=['POST'])
+def mcpEndpoint():
+    headers = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
+    if request.headers.get('Origin') and request.headers['Origin'] not in MCP_ORIGINS:
+        return errorBody(INVALID_REQUEST, "Can't be used from that website"), 403, headers
+    user = mcpUser()
+    if not user:
+        return errorBody(INVALID_REQUEST, "That API key doesn't work. Send it as Authorization: Bearer <key>"), 401, {**headers, 'WWW-Authenticate': 'Bearer realm="TrackPulse"'}
+    if not mcpLimit.allow(user):
+        return errorBody(INVALID_REQUEST, 'Too many requests, wait a minute'), 429, {**headers, 'Retry-After': '60'}
+    if request.mimetype != 'application/json':
+        return errorBody(INVALID_REQUEST, 'Send it as application/json'), 415, headers
+    request.max_content_length = MAX_BODY
+    try:
+        body = request.get_data()
+    except RequestEntityTooLarge:
+        return errorBody(INVALID_REQUEST, 'Too big'), 413, headers
+
+    answer, status = handle(body, request.headers, mcpTools, user)
+    return (jsonify(answer) if answer else ''), status, headers
+
 
 def api_log_data(log, include_user=False):
     data = {
