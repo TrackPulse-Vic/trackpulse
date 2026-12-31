@@ -46,7 +46,7 @@
         <ol>
             <li>Generate an API key above</li>
             <li>In Claude's settings, open Connectors and add a custom connector with the address</li>
-            <li>Choose no sign-in, and add a request header called <code>Authorization</code>. Set it to <code>Bearer &lt;key&gt;</code></li>
+            <li>Choose no sign-in, then add a header. Pick <code>x-api-key</code> for the name and paste your key as the value</li>
         </ol>
         <h3>Claude Code</h3>
         <pre>claude mcp add --transport http trackpulse {{ url_for('mcpEndpoint', _external=True) }} --header "Authorization: Bearer &lt;key&gt;"</pre>
