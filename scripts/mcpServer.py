@@ -10,7 +10,7 @@ from collections import defaultdict, deque
 
 MODERN = '2026-07-28'
 LEGACY = ('2025-11-25', '2025-06-18')  # these start with an initialize request
-SERVER = {'name': 'trackpulse', 'title': 'TrackPulse', 'version': '1.0.0'}
+SERVER = {'name': 'trackpulse', 'title': 'TrackPulse', 'version': '1.1.0'}
 MAX_BODY = 64 * 1024
 HOUR = 60 * 60 * 1000
 
@@ -104,7 +104,7 @@ def checkArguments(schema, arguments):
         if value is None:
             continue
         value = checkValue(name, value, properties[name])
-        if value != '':
+        if value != '' or properties[name].get('minLength') == 0:  # some can be blanked out
             checked[name] = value
     missing = [name for name in schema.get('required', []) if name not in checked]
     if missing:

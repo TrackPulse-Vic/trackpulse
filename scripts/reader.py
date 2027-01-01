@@ -84,7 +84,8 @@ def deleteLog(logID):
     except sqlite3.Error:
         return False
 
-def updateLog(logID, origin, destination, date, line, vehicle, number, note, start_time=None, end_time=None):
+def updateLog(logID, origin, destination, date, line, vehicle, number, note, start_time=None, end_time=None, operator=False):
+    # times that are None and an operator that's False stay how they are
     try:
         conn = sqlite3.connect('databases/logs.db')
         _ensure_indexes(conn)
@@ -92,9 +93,10 @@ def updateLog(logID, origin, destination, date, line, vehicle, number, note, sta
         cursor.execute('''
             UPDATE logs
             SET date=?, route=?, start=?, end=?, type=?, number=?, notes=?,
-                start_time=COALESCE(?, start_time), end_time=COALESCE(?, end_time)
+                start_time=COALESCE(?, start_time), end_time=COALESCE(?, end_time),
+                operator=CASE WHEN ? THEN operator ELSE ? END
             WHERE id=?
-        ''', (date, line, origin, destination, vehicle, number, note, start_time, end_time, logID))
+        ''', (date, line, origin, destination, vehicle, number, note, start_time, end_time, operator is False, operator or None, logID))
         conn.commit()
         updated = cursor.rowcount > 0
         conn.close()
