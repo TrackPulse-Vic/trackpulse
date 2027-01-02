@@ -19,6 +19,18 @@
     {% if detail %}<small>{{ detail }}</small>{% endif %}
 </div>
 {% endmacro %}
+{% macro records(rows) %}
+<div class="stat-records">
+    {% for name, value, detail, date in rows %}
+    <div>
+        <span>{{ name }}</span>
+        <strong>{{ value }}</strong>
+        {% if date %}<a href="{{ url_for('viewLogPage', table='true', mode=mode, date=date) }}">{{ detail }}</a>
+        {% elif detail %}<small>{{ detail }}</small>{% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endmacro %}
 {% macro columns(title, bars) %}
 <section class="stat-box">
     <h2>{{ title }}</h2>
@@ -71,16 +83,27 @@
 
     <section class="stat-box">
         <h2>Records</h2>
-        <div class="stat-records">
-            {% for name, value, detail, date in stats.records %}
-            <div>
-                <span>{{ name }}</span>
-                <strong>{{ value }}</strong>
-                {% if date %}<a href="{{ url_for('viewLogPage', table='true', mode=mode, date=date) }}">{{ detail }}</a>
-                {% else %}<small>{{ detail }}</small>{% endif %}
-            </div>
+        {{ records(stats.records) }}
+    </section>
+
+    <section class="stat-box" id="times">
+        <h2>Times</h2>
+        {% if stats.times.trips %}
+        {{ records(stats.times.facts) }}
+        <h3>Trips by start time</h3>
+        <ol class="stat-columns stat-hours">
+            {% for bar in stats.times.hours %}
+            <li title="{{ bar.label }} to {{ bar.label[:2] }}:59, {{ bar.count }} trip{{ '' if bar.count == 1 else 's' }}">
+                <span {{ 'class=most' if bar.size == 100 }}>{{ bar.count or '' }}</span>
+                <i style="height: {{ bar.size * 1.4 }}px"></i>
+                <small>{{ bar.label if loop.index0 % 4 == 0 else '' }}</small>
+            </li>
             {% endfor %}
-        </div>
+        </ol>
+        <p class="stat-note">Only counts trips with a start time, {{ '{:,}'.format(stats.times.trips) }} of {{ '{:,}'.format(stats.trips) }}.</p>
+        {% else %}
+        <p class="stat-note">None of these trips have times. Add them when you log a trip, or edit an old one.</p>
+        {% endif %}
     </section>
 
     <section class="stat-box">
