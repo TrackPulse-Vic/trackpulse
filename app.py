@@ -35,7 +35,7 @@ from scripts.recap import makeRecap, monthName, newRecap, recapMonths
 from scripts.stats import makeStats
 from scripts.timetable import getNetwork, updateTimetable
 from scripts.trainNetwork import travelledNetwork
-from scripts.trainset import findSets, findTramSets, trainInfo, updateLists
+from scripts.trainset import findSets, findTramSets, trainInfo, updateListsDaily
 from scripts.userDBmanager import UsernameError, addUser, getUser, setPrivacy, setUsername
 from scripts.vrpApi import getPhotos
 from scripts.wrapped import makeWrapped
@@ -230,6 +230,11 @@ def get_stop_names_for_mode(mode):
         return sorted(set(stop_names))
 
     return load_station_names_from_file(mode)
+
+
+@app.before_request
+def keepListsNew():
+    updateListsDaily()
 
 
 @app.before_request
@@ -1475,5 +1480,4 @@ def apiDeleteLog(key):
 
 # run ts
 if __name__ == "__main__":
-    updateLists()  # Update CSVs on startup
     app.run(debug=True, port=5002)
