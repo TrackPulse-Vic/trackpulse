@@ -1,11 +1,18 @@
 import csv
 import io
 import os
+import threading
+import time
 
 import requests
 
 TRAINSETS = 'datalists/trainsets.csv'
 TRAMSETS = 'datalists/tramsets.csv'
+DAY = 24 * 60 * 60
+RETRY = 60 * 60  # if it didn't work
+
+_lists_lock = threading.Lock()
+_next_update = 0
 
 
 def tramType(name):
@@ -41,7 +48,10 @@ def parseTrains(text):
 
 
 def updateList(path, url, parse):
-    '''Download a list, keeping the old one if the new one is blank or missing most of the vehicles'''
+    '''
+    Download a list, keeping the old one if the new one is blank or missing most of the vehicles.
+    Returns if it got one, even if it wasn't used.
+    '''
     try:
         response = requests.get(url, timeout=20)
         response.raise_for_status()
@@ -53,10 +63,15 @@ def updateList(path, url, parse):
             old = 0
         if new < max(10, old / 2):
             print(f'Kept the old {path}, the new one only has {new} vehicles instead of {old}')
-            return False
-        with open(path + '.new', 'wb') as file:
-            file.write(response.content)
-        os.replace(path + '.new', path)
+            return True  # asking again soon won't help
+        new_path = f'{path}.{os.getpid()}.new'  # other workers could be doing this too
+        try:
+            with open(new_path, 'wb') as file:
+                file.write(response.content)
+            os.replace(new_path, path)
+        finally:
+            if os.path.exists(new_path):
+                os.remove(new_path)
         print(f'Updated {path}')
         return True
     except (requests.RequestException, OSError, ValueError, csv.Error) as e:
@@ -65,8 +80,27 @@ def updateList(path, url, parse):
 
 
 def updateLists():
-    updateList(TRAINSETS, 'https://victorianrailphotos.com/api/trainsets.csv', parseTrains)
-    updateList(TRAMSETS, 'https://victorianrailphotos.com/api/tramsets.csv', parseTrams)
+    trains = updateList(TRAINSETS, 'https://victorianrailphotos.com/api/trainsets.csv', parseTrains)
+    trams = updateList(TRAMSETS, 'https://victorianrailphotos.com/api/tramsets.csv', parseTrams)
+    return trains and trams
+
+
+def updateListsDaily():
+    '''Updates the lists in the background if it's been a day, or if the app just started. Returns straight away.'''
+    global _next_update
+    if time.time() < _next_update:
+        return
+    with _lists_lock:
+        if time.time() < _next_update:
+            return  # someone else just started it
+        _next_update = time.time() + RETRY
+    threading.Thread(target=_updateDaily, daemon=True).start()
+
+
+def _updateDaily():
+    global _next_update
+    if updateLists():
+        _next_update = time.time() + DAY
 
 
 def setNumber(input_str):
