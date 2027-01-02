@@ -194,6 +194,19 @@
     font-size: 12px;
 }
 
+.stat-hours + .stat-note {
+    margin-top: 12px;
+}
+
+.stat-records + h3 {
+    margin-top: 20px;
+}
+
+.stat-hours small {
+    height: 16px;
+    white-space: nowrap;
+}
+
 .stat-list {
     margin: 0;
     padding: 0;
@@ -239,6 +252,16 @@
 
     .stat-tiles {
         grid-template-columns: 1fr 1fr;
+    }
+
+    /* 24 bars is too tight for all the numbers */
+    .stat-hours {
+        gap: 3px;
+        padding-left: 10px;
+    }
+
+    .stat-hours span:not(.most) {
+        display: none;
     }
 
     .stat-tabs {
